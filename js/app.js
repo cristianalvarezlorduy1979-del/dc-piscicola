@@ -2758,7 +2758,7 @@ function renderCompanyContractModal() {
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Monto Pagado ($ COP) *</label>
-            <input type="number" id="contract-pay-amount" class="w-full p-2 bg-emerald-50 border border-emerald-300 rounded-xl font-black text-emerald-800 text-sm" value="${fee}" step="50000" required>
+            <input type="number" id="contract-pay-amount" class="w-full p-2 bg-emerald-50 border border-emerald-300 rounded-xl font-black text-emerald-800 text-sm" value="${fee}" step="any" required>
           </div>
         </div>
 
@@ -2861,7 +2861,7 @@ function renderCompanyContractModal() {
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Tarifa / Cuota por Periodo ($ COP) *</label>
-            <input type="number" id="edit-contract-fee" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" value="${fee}" step="50000" required>
+            <input type="number" id="edit-contract-fee" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" value="${fee}" step="any" required>
           </div>
         </div>
 

@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS: Local high-reliability bundle with CDN fallback -->
-  <script src="js/tailwind.js?v=1.0.9"></script>
+  <script src="js/tailwind.js?v=1.0.10"></script>
   <script>
     if (typeof tailwind === 'undefined') {
       document.write('<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>');
@@ -66,7 +66,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
 
   <!-- Custom styles -->
-  <link rel="stylesheet" href="css/styles.css?v=1.0.9">
+  <link rel="stylesheet" href="css/styles.css?v=1.0.10">
   <!-- Google reCAPTCHA v3 (Invisible) -->
   <script src="https://www.google.com/recaptcha/api.js?render=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"></script>
   <style>
@@ -518,7 +518,7 @@
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Kilos a Suministrar (kg) *</label>
-            <input type="number" step="0.5" id="feed-kg" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: 50" required oninput="checkFeedStockWarning(this.value)">
+            <input type="number" step="any" id="feed-kg" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: 50" required oninput="checkFeedStockWarning(this.value)">
           </div>
         </div>
         <div>
@@ -3246,21 +3246,21 @@
             <div>
               <label class="block font-bold text-slate-700 mb-1">Kilos Cosechados Desviscerados (kg) *</label>
               <div class="relative">
-                <input type="number" step="0.1" id="harvest-gutted-kg" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl font-black text-slate-900 text-sm focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition" placeholder="Ej: 310.5" required oninput="onHarvestGuttedKgInput(this.value)">
+                <input type="number" step="any" id="harvest-gutted-kg" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl font-black text-slate-900 text-sm focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition" placeholder="Ej: 310.5" required oninput="onHarvestGuttedKgInput(this.value)">
                 <span class="absolute right-3 top-2.5 font-bold text-slate-500 text-xs">kg</span>
               </div>
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Cantidad de Peces Cosechados *</label>
               <div class="relative">
-                <input type="number" id="harvest-fish-count" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: 994" required oninput="onHarvestFishCountInput(this.value)">
+                <input type="number" id="harvest-fish-count" step="any" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: 994" required oninput="onHarvestFishCountInput(this.value)">
                 <span class="absolute right-3 top-2.5 font-bold text-slate-400 text-xs">peces</span>
               </div>
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Peso Promedio Desviscerado (g)</label>
               <div class="relative">
-                <input type="number" step="0.1" id="harvest-avg-weight" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-cyan-800" placeholder="Ej: 312.4" oninput="onHarvestAvgWeightInput(this.value)">
+                <input type="number" step="any" id="harvest-avg-weight" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-cyan-800" placeholder="Ej: 312.4" oninput="onHarvestAvgWeightInput(this.value)">
                 <span class="absolute right-3 top-2.5 font-bold text-cyan-600 text-xs">g / pez</span>
               </div>
             </div>
@@ -3274,7 +3274,7 @@
                 <span class="text-[10px] text-teal-700 font-semibold">Merma / vísceras</span>
               </label>
               <div class="relative">
-                <input type="number" step="0.1" min="0" max="100" id="harvest-gutted-pct" class="w-full p-2.5 bg-teal-50/50 border border-teal-300 rounded-xl font-bold text-teal-900 text-sm focus:border-teal-500 transition" placeholder="Ej: 10" value="10" required oninput="onHarvestGuttedPctInput(this.value)">
+                <input type="number" step="any" min="0" max="100" id="harvest-gutted-pct" class="w-full p-2.5 bg-teal-50/50 border border-teal-300 rounded-xl font-bold text-teal-900 text-sm focus:border-teal-500 transition" placeholder="Ej: 10" value="10" required oninput="onHarvestGuttedPctInput(this.value)">
                 <span class="absolute right-3 top-2.5 font-bold text-teal-700 text-xs">%</span>
               </div>
             </div>
@@ -3284,7 +3284,7 @@
                 <span class="text-[10px] text-emerald-700 font-semibold">Peso vivo / entero</span>
               </label>
               <div class="relative">
-                <input type="number" step="0.1" id="harvest-total-kg" class="w-full p-2.5 bg-emerald-50 border border-emerald-400 rounded-xl font-black text-emerald-950 text-sm focus:border-emerald-600 transition" placeholder="Ej: 341.5" required oninput="onHarvestTotalKgInput(this.value)">
+                <input type="number" step="any" id="harvest-total-kg" class="w-full p-2.5 bg-emerald-50 border border-emerald-400 rounded-xl font-black text-emerald-950 text-sm focus:border-emerald-600 transition" placeholder="Ej: 341.5" required oninput="onHarvestTotalKgInput(this.value)">
                 <span class="absolute right-3 top-2.5 font-bold text-emerald-800 text-xs">kg tot.</span>
               </div>
             </div>
@@ -3294,7 +3294,7 @@
                 <span class="text-[10px] text-sky-700 font-semibold">Estimado bruto</span>
               </label>
               <div class="relative">
-                <input type="number" step="0.1" id="harvest-raw-avg-weight" class="w-full p-2.5 bg-sky-50/60 border border-sky-200 rounded-xl font-bold text-sky-900" placeholder="Ej: 343.6" readonly>
+                <input type="number" step="any" id="harvest-raw-avg-weight" class="w-full p-2.5 bg-sky-50/60 border border-sky-200 rounded-xl font-bold text-sky-900" placeholder="Ej: 343.6" readonly>
                 <span class="absolute right-3 top-2.5 font-bold text-sky-700 text-xs">g / pez</span>
               </div>
             </div>
@@ -3329,21 +3329,21 @@
                 <span>Costo Alevinos / Siembra</span>
                 <span class="text-[10px] text-slate-400 font-normal">Inicial</span>
               </label>
-              <input type="number" id="harvest-cost-fingerlings" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="number" id="harvest-cost-fingerlings" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Alimento Concentrado</span>
                 <span class="text-[10px] text-emerald-600 font-semibold" id="harvest-feed-kg-label">0 kg</span>
               </label>
-              <input type="number" id="harvest-cost-feed" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="number" id="harvest-cost-feed" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Sanidad & Tratamientos</span>
                 <span class="text-[10px] text-slate-400 font-normal">Insumos</span>
               </label>
-              <input type="number" id="harvest-cost-health" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="number" id="harvest-cost-health" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
             </div>
           </div>
 
@@ -3353,21 +3353,21 @@
                 <span>Gastos Operativos Prorrateados</span>
                 <span class="text-[10px] text-amber-700 font-semibold">Luz/ACPM/Mtto</span>
               </label>
-              <input type="number" id="harvest-cost-expenses" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="number" id="harvest-cost-expenses" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Nómina Mano de Obra</span>
                 <span class="text-[10px] text-cyan-700 font-semibold">Prorrateo granja</span>
               </label>
-              <input type="number" id="harvest-cost-payroll" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="number" id="harvest-cost-payroll" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Compras & Otros Insumos</span>
                 <span class="text-[10px] text-slate-400 font-normal">Directos</span>
               </label>
-              <input type="number" id="harvest-cost-purchases" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="number" id="harvest-cost-purchases" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
             </div>
           </div>
 
@@ -3398,7 +3398,7 @@
             <div>
               <label class="block font-bold text-slate-700 mb-1">Precio de Venta ($ COP / kg) *</label>
               <div class="relative">
-                <input type="number" id="harvest-sale-price" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: 8500" value="8500" oninput="onHarvestMetricsOrCostChange()">
+                <input type="number" id="harvest-sale-price" step="any" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: 8500" value="8500" oninput="onHarvestMetricsOrCostChange()">
                 <span class="absolute right-3 top-2.5 font-bold text-slate-400 text-xs">/ kg</span>
               </div>
             </div>
@@ -3542,15 +3542,15 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block font-bold text-slate-800 mb-1">Cantidad Vendida (Kilos) *</label>
-            <input type="number" step="0.1" min="0.1" id="sale-quantity" oninput="calculateSaleFinancials()" class="w-full p-2.5 bg-white border-2 border-teal-500 rounded-xl font-black text-teal-800 text-sm" placeholder="Ej: 1500" required>
+            <input type="number" step="any" min="0.1" id="sale-quantity" oninput="calculateSaleFinancials()" class="w-full p-2.5 bg-white border-2 border-teal-500 rounded-xl font-black text-teal-800 text-sm" placeholder="Ej: 1500" required>
           </div>
           <div>
             <label class="block font-bold text-slate-800 mb-1">Precio Venta ($ COP/kg) *</label>
-            <input type="number" step="50" min="0" id="sale-price-per-kg" oninput="calculateSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm" placeholder="Ej: 8500" required>
+            <input type="number" step="any" min="0" id="sale-price-per-kg" oninput="calculateSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm" placeholder="Ej: 8500" required>
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Costo de Producción ($ COP/kg)</label>
-            <input type="number" step="50" min="0" id="sale-cost-per-kg" oninput="calculateSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 text-sm" placeholder="Ej: 5500">
+            <input type="number" step="any" min="0" id="sale-cost-per-kg" oninput="calculateSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 text-sm" placeholder="Ej: 5500">
           </div>
         </div>
 
@@ -3661,15 +3661,15 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block font-bold text-slate-800 mb-1">Cantidad Vendida (Kilos) *</label>
-            <input type="number" step="0.1" min="0.1" id="edit-sale-quantity" oninput="calculateEditSaleFinancials()" class="w-full p-2.5 bg-white border-2 border-amber-500 rounded-xl font-black text-slate-900 text-sm" required>
+            <input type="number" step="any" min="0.1" id="edit-sale-quantity" oninput="calculateEditSaleFinancials()" class="w-full p-2.5 bg-white border-2 border-amber-500 rounded-xl font-black text-slate-900 text-sm" required>
           </div>
           <div>
             <label class="block font-bold text-slate-800 mb-1">Precio Venta ($ COP/kg) *</label>
-            <input type="number" step="50" min="0" id="edit-sale-price-per-kg" oninput="calculateEditSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm" required>
+            <input type="number" step="any" min="0" id="edit-sale-price-per-kg" oninput="calculateEditSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm" required>
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Costo Producción ($ COP/kg)</label>
-            <input type="number" step="50" min="0" id="edit-sale-cost-per-kg" oninput="calculateEditSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 text-sm">
+            <input type="number" step="any" min="0" id="edit-sale-cost-per-kg" oninput="calculateEditSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 text-sm">
           </div>
         </div>
 
@@ -5198,7 +5198,7 @@
   <datalist id="purchase-inventory-datalist"></datalist>
 
   <!-- Application scripts with cache busting -->
-  <script src="js/data.js?v=1.0.9"></script>
-  <script src="js/app.js?v=1.0.9"></script>
+  <script src="js/data.js?v=1.0.10"></script>
+  <script src="js/app.js?v=1.0.10"></script>
 </body>
 </html>
