@@ -14816,18 +14816,36 @@ function onHarvestBatchSelectChange(batchId) {
   if (initialFishEl) initialFishEl.innerText = `${formatNumber(initialFish, 0)} alevinos sembrados`;
 
   // Prefill physical harvest values
+  const guttedKgInput = document.getElementById('harvest-gutted-kg');
+  const guttedPctInput = document.getElementById('harvest-gutted-pct');
   const totalKgInput = document.getElementById('harvest-total-kg');
   const fishCountInput = document.getElementById('harvest-fish-count');
   const avgWeightInput = document.getElementById('harvest-avg-weight');
+  const rawAvgWeightInput = document.getElementById('harvest-raw-avg-weight');
 
-  if (totalKgInput && (!totalKgInput.value || parseFloat(totalKgInput.value) <= 0)) {
-    totalKgInput.value = estimatedBiomassKg;
+  const defaultPct = guttedPctInput ? (parseFloat(guttedPctInput.value) || 10) : 10;
+  if (guttedPctInput && !guttedPctInput.value) guttedPctInput.value = defaultPct;
+
+  if (guttedKgInput && (!guttedKgInput.value || parseFloat(guttedKgInput.value) <= 0)) {
+    // Estimación inicial basada en biomasa calculada
+    const estGutted = Math.round((estimatedBiomassKg / (1 + (defaultPct / 100))) * 10) / 10;
+    guttedKgInput.value = estGutted > 0 ? estGutted : estimatedBiomassKg;
+  }
+  
+  const currentGutted = guttedKgInput ? (parseFloat(guttedKgInput.value) || 0) : estimatedBiomassKg;
+  const currentTotal = Math.round((currentGutted * (1 + (defaultPct / 100))) * 10) / 10;
+
+  if (totalKgInput) {
+    totalKgInput.value = currentTotal > 0 ? currentTotal : estimatedBiomassKg;
   }
   if (fishCountInput && (!fishCountInput.value || parseInt(fishCountInput.value, 10) <= 0)) {
     fishCountInput.value = currentFish;
   }
   if (avgWeightInput && (!avgWeightInput.value || parseFloat(avgWeightInput.value) <= 0)) {
-    avgWeightInput.value = currentAvgWeight;
+    avgWeightInput.value = currentFish > 0 ? (Math.round(((currentGutted * 1000) / currentFish) * 10) / 10) : currentAvgWeight;
+  }
+  if (rawAvgWeightInput) {
+    rawAvgWeightInput.value = currentFish > 0 ? (Math.round(((currentTotal * 1000) / currentFish) * 10) / 10) : currentAvgWeight;
   }
 
   autoRecalculateCycleCosts();
@@ -14845,38 +14863,113 @@ function onHarvestTypeChange(type) {
   }
 }
 
-function onHarvestKgInput(kgVal) {
-  const kg = parseFloat(kgVal) || 0;
+function onHarvestGuttedKgInput(guttedVal) {
+  const gutted = Math.max(0, parseFloat(guttedVal) || 0);
+  const pctInput = document.getElementById('harvest-gutted-pct');
+  const pct = pctInput ? Math.max(0, parseFloat(pctInput.value) || 0) : 10;
   const count = parseInt(document.getElementById('harvest-fish-count').value, 10) || 0;
-  const avgWeightInput = document.getElementById('harvest-avg-weight');
 
-  if (kg > 0 && count > 0 && avgWeightInput) {
-    const calcWeight = Math.round(((kg * 1000) / count) * 10) / 10;
-    avgWeightInput.value = calcWeight;
+  // Fórmula: Kilos Totales = Kilos Desviscerados + (Kilos Desviscerados * % / 100)
+  const total = Math.round((gutted * (1 + (pct / 100))) * 10) / 10;
+  const totalInput = document.getElementById('harvest-total-kg');
+  if (totalInput) totalInput.value = total;
+
+  const avgWeightInput = document.getElementById('harvest-avg-weight');
+  if (avgWeightInput && count > 0 && gutted > 0) {
+    avgWeightInput.value = Math.round(((gutted * 1000) / count) * 10) / 10;
   }
+
+  const rawAvgWeightInput = document.getElementById('harvest-raw-avg-weight');
+  if (rawAvgWeightInput && count > 0 && total > 0) {
+    rawAvgWeightInput.value = Math.round(((total * 1000) / count) * 10) / 10;
+  }
+
   onHarvestMetricsOrCostChange();
+}
+
+function onHarvestGuttedPctInput(pctVal) {
+  const pct = Math.max(0, parseFloat(pctVal) || 0);
+  const guttedInput = document.getElementById('harvest-gutted-kg');
+  const gutted = guttedInput ? Math.max(0, parseFloat(guttedInput.value) || 0) : 0;
+  const count = parseInt(document.getElementById('harvest-fish-count').value, 10) || 0;
+
+  // Fórmula: Kilos Totales = Kilos Desviscerados + (Kilos Desviscerados * % / 100)
+  const total = Math.round((gutted * (1 + (pct / 100))) * 10) / 10;
+  const totalInput = document.getElementById('harvest-total-kg');
+  if (totalInput) totalInput.value = total;
+
+  const rawAvgWeightInput = document.getElementById('harvest-raw-avg-weight');
+  if (rawAvgWeightInput && count > 0 && total > 0) {
+    rawAvgWeightInput.value = Math.round(((total * 1000) / count) * 10) / 10;
+  }
+
+  onHarvestMetricsOrCostChange();
+}
+
+function onHarvestTotalKgInput(totalVal) {
+  const total = Math.max(0, parseFloat(totalVal) || 0);
+  const guttedInput = document.getElementById('harvest-gutted-kg');
+  const gutted = guttedInput ? Math.max(0, parseFloat(guttedInput.value) || 0) : 0;
+  const pctInput = document.getElementById('harvest-gutted-pct');
+  const count = parseInt(document.getElementById('harvest-fish-count').value, 10) || 0;
+
+  // Si el usuario ajusta directamente los Kilos Totales, recalcular el % de desviscerado resultante
+  if (gutted > 0 && total >= gutted && pctInput) {
+    const calcPct = Math.round((((total - gutted) / gutted) * 100) * 10) / 10;
+    pctInput.value = calcPct;
+  }
+
+  const rawAvgWeightInput = document.getElementById('harvest-raw-avg-weight');
+  if (rawAvgWeightInput && count > 0 && total > 0) {
+    rawAvgWeightInput.value = Math.round(((total * 1000) / count) * 10) / 10;
+  }
+
+  onHarvestMetricsOrCostChange();
+}
+
+// Compatibilidad hacia atrás
+function onHarvestKgInput(kgVal) {
+  onHarvestGuttedKgInput(kgVal);
 }
 
 function onHarvestFishCountInput(countVal) {
   const count = parseInt(countVal, 10) || 0;
-  const kg = parseFloat(document.getElementById('harvest-total-kg').value) || 0;
-  const avgWeightInput = document.getElementById('harvest-avg-weight');
+  const guttedInput = document.getElementById('harvest-gutted-kg');
+  const gutted = guttedInput ? (parseFloat(guttedInput.value) || 0) : 0;
+  const totalInput = document.getElementById('harvest-total-kg');
+  const total = totalInput ? (parseFloat(totalInput.value) || 0) : 0;
 
-  if (kg > 0 && count > 0 && avgWeightInput) {
-    const calcWeight = Math.round(((kg * 1000) / count) * 10) / 10;
-    avgWeightInput.value = calcWeight;
+  const avgWeightInput = document.getElementById('harvest-avg-weight');
+  if (gutted > 0 && count > 0 && avgWeightInput) {
+    avgWeightInput.value = Math.round(((gutted * 1000) / count) * 10) / 10;
   }
+
+  const rawAvgWeightInput = document.getElementById('harvest-raw-avg-weight');
+  if (total > 0 && count > 0 && rawAvgWeightInput) {
+    rawAvgWeightInput.value = Math.round(((total * 1000) / count) * 10) / 10;
+  }
+
   onHarvestMetricsOrCostChange();
 }
 
 function onHarvestAvgWeightInput(weightVal) {
   const weight = parseFloat(weightVal) || 0;
   const count = parseInt(document.getElementById('harvest-fish-count').value, 10) || 0;
-  const kgInput = document.getElementById('harvest-total-kg');
+  const guttedInput = document.getElementById('harvest-gutted-kg');
+  const pctInput = document.getElementById('harvest-gutted-pct');
+  const pct = pctInput ? (parseFloat(pctInput.value) || 10) : 10;
+  const totalInput = document.getElementById('harvest-total-kg');
 
-  if (weight > 0 && count > 0 && kgInput) {
-    const calcKg = Math.round(((count * weight) / 1000) * 10) / 10;
-    kgInput.value = calcKg;
+  if (weight > 0 && count > 0 && guttedInput) {
+    const calcGutted = Math.round(((count * weight) / 1000) * 10) / 10;
+    guttedInput.value = calcGutted;
+    const calcTotal = Math.round((calcGutted * (1 + (pct / 100))) * 10) / 10;
+    if (totalInput) totalInput.value = calcTotal;
+
+    const rawAvgWeightInput = document.getElementById('harvest-raw-avg-weight');
+    if (rawAvgWeightInput) {
+      rawAvgWeightInput.value = Math.round(((calcTotal * 1000) / count) * 10) / 10;
+    }
   }
   onHarvestMetricsOrCostChange();
 }
@@ -14910,7 +15003,10 @@ function autoRecalculateCycleCosts() {
 }
 
 function onHarvestMetricsOrCostChange() {
-  const totalKg = parseFloat(document.getElementById('harvest-total-kg').value) || 0;
+  const totalKgInput = document.getElementById('harvest-total-kg');
+  const guttedKgInput = document.getElementById('harvest-gutted-kg');
+  const totalKg = totalKgInput ? (parseFloat(totalKgInput.value) || 0) : 0;
+  const guttedKg = guttedKgInput ? (parseFloat(guttedKgInput.value) || totalKg) : totalKg;
   const fishCount = parseInt(document.getElementById('harvest-fish-count').value, 10) || 0;
 
   // Retrieve batch initial fish for survival calculation
@@ -14933,19 +15029,28 @@ function onHarvestMetricsOrCostChange() {
   const cPurchases = parseFloat(document.getElementById('harvest-cost-purchases').value) || 0;
 
   const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll + cPurchases;
+  
+  // Como solicitó el usuario: el costo x kilo resultante debe ser sacado del total de kilos cosechados (incluyendo % desviscerado)
   const costPerKg = totalKg > 0 ? (totalCost / totalKg) : 0;
+  // También calculamos el costo por kilo desviscerado para mayor claridad
+  const costPerKgGutted = guttedKg > 0 ? (totalCost / guttedKg) : 0;
 
   const totalCostDisplay = document.getElementById('harvest-total-cost-display');
   const costPerKgDisplay = document.getElementById('harvest-cost-per-kg-display');
+  const guttedCostSubDisplay = document.getElementById('harvest-gutted-cost-share-sub');
 
   if (totalCostDisplay) totalCostDisplay.innerText = formatCurrency(totalCost);
   if (costPerKgDisplay) {
     costPerKgDisplay.innerHTML = `${formatCurrency(costPerKg)} <span class="text-sm font-bold text-emerald-200">/ Kg</span>`;
   }
+  if (guttedCostSubDisplay) {
+    guttedCostSubDisplay.innerText = `Costo Desviscerado: ${formatCurrency(costPerKgGutted)} / kg`;
+  }
 
-  // Commercial revenue & profit
+  // Commercial revenue & profit (calculado sobre los kilos desviscerados entregados al cliente)
   const salePrice = parseFloat(document.getElementById('harvest-sale-price').value) || 0;
-  const revenue = totalKg * salePrice;
+  const effectiveKgSold = (guttedKg > 0) ? guttedKg : totalKg;
+  const revenue = effectiveKgSold * salePrice;
   const profit = revenue - totalCost;
   const marginPct = revenue > 0 ? Math.round(((profit / revenue) * 100) * 10) / 10 : 0;
 
@@ -14972,9 +15077,15 @@ function saveHarvestRecord(event) {
   const batchId = document.getElementById('harvest-batch-id').value;
   const harvestDate = document.getElementById('harvest-date').value;
   const harvestType = document.getElementById('harvest-type').value; // 'total' | 'parcial'
-  const totalKg = parseFloat(document.getElementById('harvest-total-kg').value) || 0;
+  const guttedKgInput = document.getElementById('harvest-gutted-kg');
+  const guttedPctInput = document.getElementById('harvest-gutted-pct');
+  const totalKgInput = document.getElementById('harvest-total-kg');
+  const guttedKg = guttedKgInput ? (parseFloat(guttedKgInput.value) || 0) : 0;
+  const guttedPct = guttedPctInput ? (parseFloat(guttedPctInput.value) || 0) : 10;
+  const totalKg = totalKgInput ? (parseFloat(totalKgInput.value) || (guttedKg * (1 + (guttedPct / 100)))) : (guttedKg * (1 + (guttedPct / 100)));
   const fishCount = parseInt(document.getElementById('harvest-fish-count').value, 10) || 0;
   const avgWeightGrams = parseFloat(document.getElementById('harvest-avg-weight').value) || 0;
+  const rawAvgWeightGrams = parseFloat(document.getElementById('harvest-raw-avg-weight') ? document.getElementById('harvest-raw-avg-weight').value : 0) || (fishCount > 0 ? ((totalKg * 1000) / fishCount) : 0);
 
   if (!unitId || !harvestDate) {
     showNotification("Por favor seleccione la unidad y la fecha de cosecha.", "warning");
@@ -15003,11 +15114,15 @@ function saveHarvestRecord(event) {
   const cPayroll = parseFloat(document.getElementById('harvest-cost-payroll').value) || 0;
   const cPurchases = parseFloat(document.getElementById('harvest-cost-purchases').value) || 0;
   const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll + cPurchases;
-  const costPerKg = Math.round((totalCost / totalKg) * 10) / 10;
+  
+  // Como solicitó el usuario: el costo por kilo resultante debe ser sacado del total de kilos cosechados
+  const costPerKg = totalKg > 0 ? (Math.round((totalCost / totalKg) * 10) / 10) : 0;
+  const costPerKgGutted = guttedKg > 0 ? (Math.round((totalCost / guttedKg) * 10) / 10) : costPerKg;
 
-  // Commercial
+  // Commercial: Liquidación de venta con base en los kilos desviscerados entregados
   const salePricePerKg = parseFloat(document.getElementById('harvest-sale-price').value) || 0;
-  const totalRevenue = Math.round(totalKg * salePricePerKg);
+  const effectiveKgSold = (guttedKg > 0) ? guttedKg : totalKg;
+  const totalRevenue = Math.round(effectiveKgSold * salePricePerKg);
   const grossProfit = Math.round(totalRevenue - totalCost);
   const profitMarginPct = totalRevenue > 0 ? Math.round(((grossProfit / totalRevenue) * 100) * 10) / 10 : 0;
   const buyer = document.getElementById('harvest-buyer').value.trim() || 'Venta Mayorista';
@@ -15027,9 +15142,12 @@ function saveHarvestRecord(event) {
     harvestType: harvestType,
     stockingDate: stockingDate,
     cycleDays: cycleDays,
+    guttedKg: guttedKg,
+    guttedPct: guttedPct,
     totalKg: totalKg,
     totalFishCount: fishCount,
     avgWeightGrams: avgWeightGrams,
+    rawAvgWeightGrams: rawAvgWeightGrams,
     initialStockedFish: initialFish,
     survivalRatePct: survivalRatePct,
     costs: {
@@ -15042,6 +15160,7 @@ function saveHarvestRecord(event) {
       totalCost: totalCost
     },
     costPerKg: costPerKg,
+    costPerKgGutted: costPerKgGutted,
     salePricePerKg: salePricePerKg,
     totalRevenue: totalRevenue,
     grossProfit: grossProfit,
@@ -15124,13 +15243,15 @@ function openHarvestDetailModal(harvestId) {
         </div>
         <div>
           <span class="text-[10px] text-slate-400 uppercase font-bold">Kilos Cosechados</span>
-          <div class="font-black text-sm text-amber-400 mt-0.5">${formatNumber(harvest.totalKg, 1)} kg</div>
-          <span class="text-[10px] text-slate-300">${formatNumber(harvest.totalFishCount, 0)} peces (${formatNumber(harvest.avgWeightGrams, 1)}g)</span>
+          <div class="font-black text-sm text-amber-400 mt-0.5">${formatNumber(harvest.totalKg, 1)} kg tot.</div>
+          <span class="text-[10px] text-slate-300 block">${formatNumber(harvest.guttedKg || harvest.totalKg, 1)} kg desvisc. (${harvest.guttedPct || 0}%)</span>
+          <span class="text-[10px] text-slate-400 block">${formatNumber(harvest.totalFishCount, 0)} peces (${formatNumber(harvest.avgWeightGrams, 1)}g)</span>
         </div>
         <div>
           <span class="text-[10px] text-emerald-300 uppercase font-black">COSTO POR KILO</span>
           <div class="font-black text-base text-emerald-400 mt-0.5">${formatCurrency(costPerKg)} / kg</div>
-          <span class="text-[10px] text-slate-300">Costo final de producción</span>
+          <span class="text-[10px] text-slate-300 block">Base Kilos Totales</span>
+          ${harvest.costPerKgGutted ? `<span class="text-[10px] text-amber-300 font-bold block">${formatCurrency(harvest.costPerKgGutted)} / kg desvisc.</span>` : ''}
         </div>
       </div>
 
@@ -19701,6 +19822,9 @@ if (typeof window !== 'undefined') {
   window.onHarvestUnitSelectChange = onHarvestUnitSelectChange;
   window.onHarvestBatchSelectChange = onHarvestBatchSelectChange;
   window.onHarvestTypeChange = onHarvestTypeChange;
+  window.onHarvestGuttedKgInput = onHarvestGuttedKgInput;
+  window.onHarvestGuttedPctInput = onHarvestGuttedPctInput;
+  window.onHarvestTotalKgInput = onHarvestTotalKgInput;
   window.onHarvestKgInput = onHarvestKgInput;
   window.onHarvestFishCountInput = onHarvestFishCountInput;
   window.onHarvestAvgWeightInput = onHarvestAvgWeightInput;
