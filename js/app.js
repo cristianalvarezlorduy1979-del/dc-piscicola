@@ -3456,7 +3456,20 @@ function renderDashboard() {
   let totalPayrollMonth = 0;
   let withdrawalAlerts = [];
 
-  const currentMonthStr = new Date().toISOString().slice(0, 7); // e.g. "2026-09"
+  // Detectar meses con actividad financiera en la granja
+  const monthSet = new Set();
+  const currentActualMonth = new Date().toISOString().slice(0, 7);
+  monthSet.add(currentActualMonth);
+  (appData.purchases || []).forEach(p => { if (p.date && p.date.length >= 7) monthSet.add(p.date.slice(0, 7)); });
+  (appData.expenses || []).forEach(e => { if (e.date && e.date.length >= 7) monthSet.add(e.date.slice(0, 7)); });
+  (appData.payrollPayments || []).forEach(p => { if (p.date && p.date.length >= 7) monthSet.add(p.date.slice(0, 7)); });
+  (appData.feedings || []).forEach(f => { if (f.date && f.date.length >= 7) monthSet.add(f.date.slice(0, 7)); });
+
+  const sortedDashboardMonths = Array.from(monthSet).sort().reverse();
+  const currentMonthStr = (window.selectedDashboardMonth && sortedDashboardMonths.includes(window.selectedDashboardMonth))
+    ? window.selectedDashboardMonth
+    : currentActualMonth;
+  window.selectedDashboardMonth = currentMonthStr;
 
   appData.units.forEach(u => {
     const m = getUnitMetrics(u);
@@ -3768,12 +3781,12 @@ function renderDashboard() {
             <i class="fa-solid fa-receipt"></i>
           </div>
           <div>
-            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Inversión Mes Actual</div>
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Inversión ${formatMonthName(currentMonthStr)}</div>
             <div class="text-2xl font-black text-slate-800 mt-2">
               ${formatCurrency(totalFeedCostMonth + totalExpensesMonth + totalPayrollMonth)}
             </div>
             <div class="mt-2 text-xs text-slate-500">
-              Costo acumulado mes en curso
+              Costo acumulado ${formatMonthName(currentMonthStr)}
             </div>
           </div>
           <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
@@ -3817,12 +3830,20 @@ function renderDashboard() {
 
         <!-- Cost Breakdown Chart -->
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center justify-between mb-4 gap-2">
             <div>
               <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
                 <i class="fa-solid fa-pie-chart text-sky-600"></i> Estructura de Costos del Mes
               </h3>
-              <p class="text-xs text-slate-400">Septiembre 2026</p>
+              <p class="text-xs text-slate-500 font-semibold mt-0.5">${formatMonthName(currentMonthStr)}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <label for="dashboard-costs-month-select" class="text-[11px] text-slate-400 font-bold hidden sm:inline">Mes:</label>
+              <select id="dashboard-costs-month-select" onchange="changeDashboardCostMonth(this.value)" class="text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5 transition cursor-pointer shadow-2xs">
+                ${sortedDashboardMonths.map(m => `
+                  <option value="${m}" ${m === currentMonthStr ? 'selected' : ''}>${formatMonthName(m)}</option>
+                `).join('')}
+              </select>
             </div>
           </div>
           <div class="h-64 relative flex items-center justify-center">
@@ -4042,7 +4063,7 @@ function initDashboardCharts() {
   // 2. Costs Chart
   const ctxCosts = document.getElementById('dashboardCostsChart');
   if (ctxCosts) {
-    const currentMonthStr = new Date().toISOString().slice(0, 7);
+    const currentMonthStr = window.selectedDashboardMonth || new Date().toISOString().slice(0, 7);
     let feedPurchasesCost = 0;
     (appData.purchases || []).forEach(p => {
       if (p.date && p.date.startsWith(currentMonthStr)) {
@@ -4129,6 +4150,11 @@ function initDashboardCharts() {
 
   // 3. Gráficos de Evolución de Pesos de Peces por Estanque y Geomembrana
   initAllUnitWeightCharts();
+}
+
+function changeDashboardCostMonth(newMonth) {
+  window.selectedDashboardMonth = newMonth;
+  renderDashboard();
 }
 
 // ----------------------------------------------------
@@ -19798,6 +19824,7 @@ if (typeof window !== 'undefined') {
   window.submitEditCompany = submitEditCompany;
   window.deleteCompany = deleteCompany;
   window.renderCatalogo = renderCatalogo;
+  window.changeDashboardCostMonth = changeDashboardCostMonth;
   window.renderCatalogoContentOnly = renderCatalogoContentOnly;
   window.setCatalogoSubTab = setCatalogoSubTab;
   window.setCatalogoCategoryFilter = setCatalogoCategoryFilter;
