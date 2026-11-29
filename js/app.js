@@ -544,7 +544,17 @@ function setupLoginForm() {
 
 function logout() {
   localStorage.removeItem(AUTH_KEY);
+  try { sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
   currentUser = null;
+
+  const isCapacitorNative = (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+  // En entorno Web, regresar directamente al Portal Central Corporativo
+  if (!isCapacitorNative) {
+    window.location.href = 'https://dcasesoriaslatam.com';
+    return;
+  }
+
   const loginScreen = document.getElementById('login-screen');
   if (loginScreen) loginScreen.classList.remove('hidden');
   const emailInput = document.getElementById('login-email');
