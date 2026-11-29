@@ -12809,6 +12809,126 @@ function formatMonthName(monthStr) {
 // ----------------------------------------------------
 // MODAL MANAGEMENT & FORMS
 // ----------------------------------------------------
+function resetNewModalForm(modalId) {
+  if (!modalId || typeof modalId !== 'string') return;
+  // Solo aplicar reseteo a modales de creación/nuevo registro, nunca a modales de edición o visualización
+  if (!modalId.startsWith('modal-new-') && !modalId.startsWith('modal-quick-') && modalId !== 'modal-transfer-fish' && modalId !== 'modal-inventory-entry') {
+    return;
+  }
+
+  const modal = document.getElementById(modalId);
+  if (!modal) return;
+
+  // 1. Resetear todos los formularios contenidos
+  const forms = modal.querySelectorAll('form');
+  forms.forEach(form => {
+    try { form.reset(); } catch (e) {}
+  });
+
+  // 2. Limpieza exhaustiva de inputs de texto, número y textarea para garantizar estado en blanco
+  const textInputs = modal.querySelectorAll('input:not([type="date"]):not([type="datetime-local"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), textarea');
+  textInputs.forEach(input => {
+    if (input.id === 'harvest-gutted-pct') {
+      input.value = '10';
+    } else if (input.id === 'pay-bonuses' || input.id === 'pay-deductions') {
+      input.value = '0';
+    } else {
+      input.value = '';
+    }
+  });
+
+  // 3. Reseteos específicos de interfaz y contadores por modal
+  if (modalId === 'modal-new-purchase') {
+    const container = document.getElementById('pur-items-container');
+    if (container) {
+      container.innerHTML = '';
+      if (typeof addPurchaseItemRow === 'function') {
+        addPurchaseItemRow('pur-items-container');
+      }
+    }
+    const supp = document.getElementById('pur-supplier');
+    if (supp) supp.value = '';
+    const inv = document.getElementById('pur-invoice');
+    if (inv) inv.value = '';
+    const badge = document.getElementById('pur-items-count-badge');
+    if (badge) badge.innerText = '1 producto';
+    const sumText = document.getElementById('pur-summary-items-text');
+    if (sumText) sumText.innerText = '1 producto registrado';
+    const totalDisplay = document.getElementById('pur-total-display');
+    if (totalDisplay) totalDisplay.innerText = '$ 0';
+  } else if (modalId === 'modal-new-expense') {
+    const recip = document.getElementById('exp-recipient');
+    if (recip) recip.value = '';
+    const desc = document.getElementById('exp-description');
+    if (desc) desc.value = '';
+    const amt = document.getElementById('exp-amount');
+    if (amt) amt.value = '';
+    const cat = document.getElementById('exp-category');
+    if (cat && cat.options.length > 0) cat.selectedIndex = 0;
+    const totalDisplay = document.getElementById('exp-total-display');
+    if (totalDisplay) totalDisplay.innerText = '$ 0';
+  } else if (modalId === 'modal-new-payroll-payment') {
+    const base = document.getElementById('pay-base');
+    if (base) base.value = '';
+    const bon = document.getElementById('pay-bonuses');
+    if (bon) bon.value = '0';
+    const ded = document.getElementById('pay-deductions');
+    if (ded) ded.value = '0';
+    const period = document.getElementById('pay-period');
+    if (period) {
+      const now = new Date();
+      const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+      const quincena = now.getDate() <= 15 ? 'Primera Quincena' : 'Segunda Quincena';
+      period.value = `${quincena} ${monthNames[now.getMonth()]} ${now.getFullYear()}`;
+    }
+    const netDisplay = document.getElementById('pay-net-display');
+    if (netDisplay) netDisplay.innerText = '$ 0';
+  } else if (modalId === 'modal-new-harvest') {
+    const ids = [
+      'harvest-gutted-kg', 'harvest-total-kg', 'harvest-fish-count',
+      'harvest-avg-weight', 'harvest-raw-avg-weight',
+      'harvest-sale-price', 'harvest-buyer', 'harvest-notes'
+    ];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    const guttedPct = document.getElementById('harvest-gutted-pct');
+    if (guttedPct) guttedPct.value = '10';
+    const costPerKgDisplay = document.getElementById('harvest-cost-per-kg-display');
+    if (costPerKgDisplay) costPerKgDisplay.innerHTML = `$ 0 <span class="text-sm font-bold text-emerald-200">/ Kg</span>`;
+    const revDisplay = document.getElementById('harvest-revenue-display');
+    if (revDisplay) revDisplay.innerText = '$ 0';
+    const profitDisplay = document.getElementById('harvest-profit-display');
+    if (profitDisplay) profitDisplay.innerText = '$ 0';
+  } else if (modalId === 'modal-new-sale') {
+    const ids = ['sale-invoice', 'sale-custom-client-name', 'sale-product', 'sale-quantity', 'sale-price-per-kg', 'sale-cost-per-kg', 'sale-notes'];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    const customBox = document.getElementById('sale-custom-client-box');
+    if (customBox) customBox.style.display = 'none';
+    const prevTotal = document.getElementById('sale-preview-total');
+    if (prevTotal) prevTotal.innerText = '$0';
+    const prevCost = document.getElementById('sale-preview-cost');
+    if (prevCost) prevCost.innerText = '$0';
+    const prevProfit = document.getElementById('sale-preview-profit');
+    if (prevProfit) prevProfit.innerText = '$0';
+    const prevMargin = document.getElementById('sale-preview-margin-badge');
+    if (prevMargin) {
+      prevMargin.innerText = 'Margen: 0%';
+      prevMargin.className = 'px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800';
+    }
+  }
+
+  // 4. Fechas predeterminadas al día actual
+  if (typeof setDefaultDatesForModal === 'function') {
+    setDefaultDatesForModal(modalId);
+  }
+}
+window.resetNewModalForm = resetNewModalForm;
+
 function openModal(modalId) {
   const masterOnlyModals = [
     'modal-new-stocking', 'modal-edit-batch', 'modal-quick-feed', 'modal-new-biometry', 'modal-edit-biometry',
@@ -12833,6 +12953,10 @@ function openModal(modalId) {
   if (modal) {
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+
+    // Resetear formulario para abrir siempre limpio y en blanco para un nuevo registro
+    resetNewModalForm(modalId);
+
     populateModalSelects(modalId);
     setDefaultDatesForModal(modalId);
     if (modalId === 'modal-new-stocking') {
@@ -12859,6 +12983,8 @@ function closeModal(modalId) {
   if (modal) {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    // Limpiar formulario al cerrar para garantizar que no persistan datos residuales
+    resetNewModalForm(modalId);
   }
 }
 
@@ -14830,7 +14956,10 @@ function openNewHarvestModal(preselectedUnitId = null, preselectedBatchId = null
   const dateInput = document.getElementById('harvest-date');
   if (!unitSelect || !batchSelect) return;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  // Limpiar campos físicos anteriores para abrir siempre completamente limpio y en blanco
+  resetNewModalForm('modal-new-harvest');
+
+  const todayStr = (typeof getLocalComputerDate === 'function') ? getLocalComputerDate() : new Date().toISOString().slice(0, 10);
   if (dateInput) dateInput.value = todayStr;
 
   // Populate Units
@@ -14911,7 +15040,7 @@ function onHarvestBatchSelectChange(batchId) {
   if (daysBadge) daysBadge.innerText = `${cycleDays} días de cultivo`;
   if (initialFishEl) initialFishEl.innerText = `${formatNumber(initialFish, 0)} alevinos sembrados`;
 
-  // Prefill physical harvest values
+  // Campos físicos de cosecha: se inicializan en blanco para el nuevo registro con sugerencias en placeholder
   const guttedKgInput = document.getElementById('harvest-gutted-kg');
   const guttedPctInput = document.getElementById('harvest-gutted-pct');
   const totalKgInput = document.getElementById('harvest-total-kg');
@@ -14920,28 +15049,29 @@ function onHarvestBatchSelectChange(batchId) {
   const rawAvgWeightInput = document.getElementById('harvest-raw-avg-weight');
 
   const defaultPct = guttedPctInput ? (parseFloat(guttedPctInput.value) || 10) : 10;
-  if (guttedPctInput && !guttedPctInput.value) guttedPctInput.value = defaultPct;
+  if (guttedPctInput) guttedPctInput.value = defaultPct;
 
-  if (guttedKgInput && (!guttedKgInput.value || parseFloat(guttedKgInput.value) <= 0)) {
-    // Estimación inicial basada en biomasa calculada
-    const estGutted = Math.round((estimatedBiomassKg / (1 + (defaultPct / 100))) * 10) / 10;
-    guttedKgInput.value = estGutted > 0 ? estGutted : estimatedBiomassKg;
+  const estGutted = Math.round((estimatedBiomassKg / (1 + (defaultPct / 100))) * 10) / 10;
+
+  if (guttedKgInput) {
+    guttedKgInput.value = '';
+    guttedKgInput.placeholder = `Ej: ${estGutted || 350}`;
   }
-  
-  const currentGutted = guttedKgInput ? (parseFloat(guttedKgInput.value) || 0) : estimatedBiomassKg;
-  const currentTotal = Math.round((currentGutted * (1 + (defaultPct / 100))) * 10) / 10;
-
   if (totalKgInput) {
-    totalKgInput.value = currentTotal > 0 ? currentTotal : estimatedBiomassKg;
+    totalKgInput.value = '';
+    totalKgInput.placeholder = `Ej: ${estimatedBiomassKg || 400}`;
   }
-  if (fishCountInput && (!fishCountInput.value || parseInt(fishCountInput.value, 10) <= 0)) {
-    fishCountInput.value = currentFish;
+  if (fishCountInput) {
+    fishCountInput.value = '';
+    fishCountInput.placeholder = `Ej: ${currentFish || 1000}`;
   }
-  if (avgWeightInput && (!avgWeightInput.value || parseFloat(avgWeightInput.value) <= 0)) {
-    avgWeightInput.value = currentFish > 0 ? (Math.round(((currentGutted * 1000) / currentFish) * 10) / 10) : currentAvgWeight;
+  if (avgWeightInput) {
+    avgWeightInput.value = '';
+    avgWeightInput.placeholder = `Ej: ${Math.round(currentAvgWeight * 0.9) || 300}`;
   }
   if (rawAvgWeightInput) {
-    rawAvgWeightInput.value = currentFish > 0 ? (Math.round(((currentTotal * 1000) / currentFish) * 10) / 10) : currentAvgWeight;
+    rawAvgWeightInput.value = '';
+    rawAvgWeightInput.placeholder = `Ej: ${currentAvgWeight || 350}`;
   }
 
   autoRecalculateCycleCosts();
@@ -15109,11 +15239,11 @@ function onHarvestMetricsOrCostChange() {
   const batchId = document.getElementById('harvest-batch-id').value;
   const batch = (appData.batches || []).find(b => b.id === batchId);
   const initialFish = (batch && batch.initialQuantity) ? batch.initialQuantity : (fishCount || 5000);
-  const survivalPct = initialFish > 0 ? Math.min(100, Math.round(((fishCount / initialFish) * 100) * 10) / 10) : 100;
+  const survivalPct = (initialFish > 0 && fishCount > 0) ? Math.min(100, Math.round(((fishCount / initialFish) * 100) * 10) / 10) : 0;
 
   const survivalBadge = document.getElementById('harvest-survival-rate-badge');
   if (survivalBadge) {
-    survivalBadge.innerText = `${survivalPct}%`;
+    survivalBadge.innerText = fishCount > 0 ? `${survivalPct}%` : '-';
   }
 
   // Cost inputs
@@ -15293,6 +15423,7 @@ function saveHarvestRecord(event) {
   PiscicolaStorage.syncPost('harvests', harvestRecord);
 
   closeModal('modal-new-harvest');
+  resetNewModalForm('modal-new-harvest');
   renderApp();
 
   const typeDesc = harvestType === 'total' ? 'Cosecha Total' : 'Despesque / Cosecha Parcial';
