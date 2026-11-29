@@ -277,6 +277,40 @@ const DEFAULT_DATA = {
       totalAmount: 609000,
       paymentStatus: "pagado",
       items: [{ description: "Sal Marina en Grano no yodada", category: "Medicamentos y Químicos", quantity: 640, unit: "kg", unitPrice: 950, totalAmount: 609000 }]
+    },
+    {
+      id: "PUR-05",
+      date: "2026-09-14",
+      supplier: "ANDRES CUBILLOS HERRERA",
+      supplierId: "SUPP-02",
+      invoice: "FAC-7126",
+      description: "ALEVINO MOJARRA NILOTICA (+1 producto más)",
+      category: "Alevinos y Genética",
+      quantity: 15000,
+      unit: "unidades",
+      unitPrice: 90,
+      totalAmount: 1350000,
+      paymentStatus: "pagado",
+      items: [
+        {
+          itemId: "INV-03",
+          description: "ALEVINO MOJARRA NILOTICA",
+          category: "Alevinos y Genética",
+          quantity: 5000,
+          unit: "unidades",
+          unitPrice: 90,
+          totalAmount: 450000
+        },
+        {
+          itemId: "INV-04",
+          description: "ALEVINO MOJARRA ROJA",
+          category: "Alevinos y Genética",
+          quantity: 10000,
+          unit: "unidades",
+          unitPrice: 90,
+          totalAmount: 900000
+        }
+      ]
     }
   ],
 

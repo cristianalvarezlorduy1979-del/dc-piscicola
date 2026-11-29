@@ -13859,6 +13859,11 @@ function setupQuickModals() {
       const customBatchInput = document.getElementById('stocking-batch-id');
       const inputBatchId = customBatchInput ? customBatchInput.value.trim().toUpperCase() : '';
       const newBatchId = inputBatchId || generateBatchCode(date, species);
+      const alevinoPriceInfo = (typeof getAlevinoPurchaseUnitPriceInfo === 'function')
+        ? getAlevinoPurchaseUnitPriceInfo(species, date)
+        : { unitPrice: 90, source: 'Compra estándar' };
+      const stockingUnitPrice = alevinoPriceInfo.unitPrice || 90;
+
       const newBatch = {
         id: newBatchId,
         rootBatchId: newBatchId,
@@ -13870,6 +13875,8 @@ function setupQuickModals() {
         currentQuantity: quantity,
         initialWeightGrams: initialWeight,
         currentAvgWeightGrams: initialWeight,
+        fingerlingUnitPrice: stockingUnitPrice,
+        fingerlingsCost: Math.round(quantity * stockingUnitPrice),
         totalMortality: 0,
         origin,
         targetHarvestWeightGrams: targetWeight,
@@ -14869,6 +14876,106 @@ function onHarvestSearchChange(val) {
 // ----------------------------------------------------
 // MOTOR DE CÁLCULO DE COSTOS POR KILO DE COSECHA
 // ----------------------------------------------------
+function getAlevinoPurchaseUnitPriceInfo(species, stockingDate) {
+  const purchases = (appData && Array.isArray(appData.purchases)) ? appData.purchases : [];
+  const foundItems = [];
+
+  purchases.forEach(p => {
+    // 1. Revisar ítems detallados de la factura
+    if (Array.isArray(p.items) && p.items.length > 0) {
+      p.items.forEach(it => {
+        const cat = String(it.category || p.category || '').toLowerCase();
+        const desc = String(it.description || '').toLowerCase();
+        const unit = String(it.unit || '').toLowerCase();
+
+        const isFeed = isAlimentoCategory(cat) || desc.includes('concentrado') || desc.includes('45%') || desc.includes('bulto');
+        const isMed = isMedicamentoCategory(cat);
+
+        if (!isFeed && !isMed) {
+          const isAlev = isAlevinoCategory(cat) || isAlevinoCategory(p.category) || desc.includes('alevin') || unit === 'u' || unit === 'und' || unit === 'unidades';
+          if (isAlev) {
+            const price = parseFloat(it.unitPrice) || (it.quantity > 0 ? (parseFloat(it.totalAmount) / it.quantity) : 0);
+            if (price > 0) {
+              foundItems.push({
+                source: (p.invoice && p.invoice !== 'Factura 0' && p.invoice !== 'Factura S/N') ? `Factura ${p.invoice}` : 'Compras',
+                date: p.date || '',
+                description: it.description || p.description || '',
+                unitPrice: price,
+                quantity: it.quantity || 0
+              });
+            }
+          }
+        }
+      });
+    } else {
+      // 2. Compra directa a nivel de cabecera
+      const cat = String(p.category || '').toLowerCase();
+      const desc = String(p.description || '').toLowerCase();
+      const unit = String(p.unit || '').toLowerCase();
+
+      const isFeed = isAlimentoCategory(cat) || desc.includes('concentrado') || desc.includes('45%') || desc.includes('bulto');
+      const isMed = isMedicamentoCategory(cat);
+
+      if (!isFeed && !isMed) {
+        const isAlev = isAlevinoCategory(cat) || desc.includes('alevin') || unit === 'u' || unit === 'und' || unit === 'unidades';
+        if (isAlev) {
+          const price = parseFloat(p.unitPrice) || (p.quantity > 0 ? (parseFloat(p.totalAmount) / p.quantity) : 0);
+          if (price > 0) {
+            foundItems.push({
+              source: (p.invoice && p.invoice !== 'Factura 0' && p.invoice !== 'Factura S/N') ? `Factura ${p.invoice}` : 'Compras',
+              date: p.date || '',
+              description: p.description || '',
+              unitPrice: price,
+              quantity: p.quantity || 0
+            });
+          }
+        }
+      }
+    }
+  });
+
+  if (foundItems.length > 0) {
+    // Si hay especie informada, buscar coincidencia por especie
+    const sLower = String(species || '').toLowerCase();
+    const speciesMatch = foundItems.find(it => {
+      const dLower = it.description.toLowerCase();
+      if ((sLower.includes('roja') || sLower.includes('mojarra')) && (dLower.includes('roja') || dLower.includes('mojarra') || dLower.includes('tilapia'))) return true;
+      if (sLower.includes('nilotica') && dLower.includes('nilotica')) return true;
+      if (sLower.includes('cachama') && dLower.includes('cachama')) return true;
+      if (sLower.includes('trucha') && dLower.includes('trucha')) return true;
+      if (sLower.includes('bocachico') && dLower.includes('bocachico')) return true;
+      return false;
+    });
+
+    const chosen = speciesMatch || foundItems[foundItems.length - 1];
+    return { unitPrice: chosen.unitPrice, source: chosen.source };
+  }
+
+  // Si aún no hay compras en el historial, consultar costo unitario en el inventario de alevinos
+  const inventory = (appData && Array.isArray(appData.inventory)) ? appData.inventory : [];
+  const invAlev = inventory.filter(i => {
+    const cat = String(i.category || '').toLowerCase();
+    const name = String(i.name || '').toLowerCase();
+    return !isAlimentoCategory(cat) && !isMedicamentoCategory(cat) && (isAlevinoCategory(cat) || name.includes('alevin'));
+  });
+
+  if (invAlev.length > 0) {
+    const sLower = String(species || '').toLowerCase();
+    const speciesMatch = invAlev.find(i => {
+      const nLower = String(i.name || '').toLowerCase();
+      if ((sLower.includes('roja') || sLower.includes('mojarra')) && (nLower.includes('roja') || nLower.includes('mojarra'))) return true;
+      if (sLower.includes('nilotica') && nLower.includes('nilotica')) return true;
+      return false;
+    });
+    const chosen = speciesMatch || invAlev[0];
+    const cost = parseFloat(chosen.costPerUnit) || parseFloat(chosen.costPerKg) || 90;
+    return { unitPrice: cost, source: 'Inventario' };
+  }
+
+  // Costo estándar real de compra de alevinos en la piscícola ($ 90 COP / unidad)
+  return { unitPrice: 90, source: 'Compra estándar' };
+}
+
 function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg) {
   const hDate = harvestDate || new Date().toISOString().slice(0, 10);
   const kgCosechados = Math.max(0, parseFloat(totalKg) || 0);
@@ -14886,12 +14993,23 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg) {
   const currentFish = (batch && batch.currentQuantity !== undefined) ? batch.currentQuantity : initialFish;
 
   // 2. Costo de Alevinos / Siembra Inicial
+  // Se obtiene el valor unitario real desde las compras registradas de alevinos (ej: $90/unidad)
+  let unitPrice = 0;
+  let priceSource = 'Compra';
+
+  if (batch && batch.fingerlingUnitPrice && parseFloat(batch.fingerlingUnitPrice) > 0) {
+    unitPrice = parseFloat(batch.fingerlingUnitPrice);
+    priceSource = 'Lote Siembra';
+  } else {
+    const priceInfo = getAlevinoPurchaseUnitPriceInfo(species, stockingDate);
+    unitPrice = priceInfo.unitPrice;
+    priceSource = priceInfo.source;
+  }
+
   let costFingerlings = 0;
-  if (batch && batch.fingerlingsCost) {
+  if (batch && batch.fingerlingsCost && batch.fingerlingsCostManual) {
     costFingerlings = parseFloat(batch.fingerlingsCost) || 0;
   } else {
-    // Estimación estándar por especie en Colombia
-    const unitPrice = species.includes('Trucha') ? 450 : species.includes('Cachama') ? 280 : species.includes('Bocachico') ? 260 : 320;
     costFingerlings = Math.round(initialFish * unitPrice);
   }
 
@@ -14956,6 +15074,8 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg) {
     initialFish,
     currentFish,
     feedKg: estimatedFeedKg,
+    fingerlingUnitPrice: unitPrice,
+    fingerlingPriceSource: priceSource,
     costFingerlings,
     costFeed,
     costHealth,
@@ -15242,6 +15362,11 @@ function autoRecalculateCycleCosts() {
   const costPurchasesInput = document.getElementById('harvest-cost-purchases');
 
   if (costFingerlingsInput) costFingerlingsInput.value = formatCurrency(calc.costFingerlings);
+  const fingerlingsSourceLabel = document.getElementById('harvest-cost-fingerlings-source');
+  if (fingerlingsSourceLabel) {
+    const srcText = calc.fingerlingPriceSource ? ` (${calc.fingerlingPriceSource})` : '';
+    fingerlingsSourceLabel.innerText = `$ ${formatNumber(calc.fingerlingUnitPrice || 90, 0)}/pez${srcText}`;
+  }
   if (costFeedInput) costFeedInput.value = formatCurrency(calc.costFeed);
   if (feedKgLabel) feedKgLabel.innerText = `~${formatNumber(calc.feedKg, 0)} kg`;
   if (costHealthInput) costHealthInput.value = formatCurrency(calc.costHealth);
@@ -20264,7 +20389,7 @@ if (typeof window !== 'undefined') {
   window.onKardexTypeFilterChange = onKardexTypeFilterChange;
   window.resetKardexFilters = resetKardexFilters;
   window.deleteInventoryMovement = deleteInventoryMovement;
-  window.deleteMovementsByDate = deleteMovementsByDate;
+  if (typeof deleteMovementsByDate !== 'undefined') window.deleteMovementsByDate = deleteMovementsByDate;
   window.openEditKardexMovementModal = openEditKardexMovementModal;
   window.calculateEditKardexTotal = calculateEditKardexTotal;
   window.saveEditKardexMovement = saveEditKardexMovement;
