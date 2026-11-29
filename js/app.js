@@ -22,6 +22,65 @@ const AUTH_KEY = 'PISCICOLA_AUTH_USER_V1';
 // AUTHENTICATION & ROLE-BASED ACCESS CONTROL (MASTER & CLIENTE LITE)
 // -------------------------------------------------------------------
 function checkAuthSession() {
+  // ─────────────────────────────────────────────────────────────
+  // ACCESO DIRECTO SSO DESDE EL PORTAL CENTRAL (OMITIR LOGIN)
+  // ─────────────────────────────────────────────────────────────
+  try {
+    const hash = window.location.hash || '';
+    if (hash && hash.includes('sso=')) {
+      const match = hash.match(/sso=([^&]+)/);
+      if (match && match[1]) {
+        const jsonStr = decodeURIComponent(escape(atob(decodeURIComponent(match[1]))));
+        const ssoData = JSON.parse(jsonStr);
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+        }
+        if (ssoData && ssoData.u && ssoData.p && (Date.now() - ssoData.t < 300000)) {
+          const ssoEmail = String(ssoData.u).trim().toLowerCase();
+          const ssoPass = String(ssoData.p).trim();
+
+          // 1. Master Global
+          if (ssoEmail === 'dcasesorias@gmail.com' && ssoPass === '123456') {
+            performLoginWithProfile({
+              email: 'dcasesorias@gmail.com',
+              name: 'DC Asesorías (Master)',
+              role: 'master'
+            });
+            return;
+          }
+
+          // 2. Empresas / Usuarios
+          let matched = null;
+          (appData.companies || []).forEach(comp => {
+            const users = Array.isArray(comp.assignedUsers) && comp.assignedUsers.length > 0
+              ? comp.assignedUsers
+              : [{ id: `USR-${comp.id}-1`, email: comp.clientEmail, name: comp.clientName, role: comp.userRole || 'lite', password: '123456', companyId: comp.id }];
+
+            users.forEach(u => {
+              if (u.email && u.email.trim().toLowerCase() === ssoEmail && (u.password || '123456') === ssoPass) {
+                matched = {
+                  id: u.id,
+                  email: u.email.trim().toLowerCase(),
+                  name: u.name || comp.clientName || comp.name,
+                  role: u.role || 'lite',
+                  companyId: comp.id,
+                  companyName: comp.name || comp.clientName
+                };
+              }
+            });
+          });
+
+          if (matched) {
+            performLoginWithProfile(matched);
+            return;
+          }
+        }
+      }
+    }
+  } catch (eSSO) {
+    console.warn('Aviso SSO Handshake en Piscícola:', eSSO);
+  }
+
   // Siempre solicitar usuario y contraseña al abrir la web o las apps móviles (nunca autologin)
   currentUser = null;
   try {
