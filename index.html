@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS: Local high-reliability bundle with CDN fallback -->
-  <script src="js/tailwind.js?v=1.0.12"></script>
+  <script src="js/tailwind.js?v=1.0.13"></script>
   <script>
     if (typeof tailwind === 'undefined') {
       document.write('<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>');
@@ -66,7 +66,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
 
   <!-- Custom styles -->
-  <link rel="stylesheet" href="css/styles.css?v=1.0.12">
+  <link rel="stylesheet" href="css/styles.css?v=1.0.13">
   <!-- Google reCAPTCHA v3 (Invisible) -->
   <script src="https://www.google.com/recaptcha/api.js?render=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"></script>
   <style>
@@ -548,7 +548,7 @@
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Costo ($/kg)</label>
-            <input type="number" id="feed-cost" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold" value="4200" required>
+            <input type="text" id="feed-cost" oninput="formatCurrencyInput(this)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold" value="$ 4.200" required>
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Raciones/día</label>
@@ -1420,7 +1420,7 @@
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Valor Total Pagado ($) *</label>
-              <input type="number" id="exp-amount" oninput="updateNewExpenseTotalPreview()" class="w-full p-2.5 bg-white border border-amber-300 rounded-xl font-black text-amber-800 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500" placeholder="Ej: 500000" min="0" step="any" required>
+              <input type="text" id="exp-amount" oninput="formatCurrencyInput(this, updateNewExpenseTotalPreview)" class="w-full p-2.5 bg-white border border-amber-300 rounded-xl font-black text-amber-800 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500" placeholder="Ej: $ 500.000" required>
             </div>
           </div>
 
@@ -1607,7 +1607,7 @@
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Valor Total Pagado ($) *</label>
-              <input type="number" id="edit-exp-amount" oninput="updateEditExpenseTotalPreview()" class="w-full p-2.5 bg-white border border-amber-300 rounded-xl font-black text-amber-800 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500" placeholder="Ej: 150000" min="0" step="any" required>
+              <input type="text" id="edit-exp-amount" oninput="formatCurrencyInput(this, updateEditExpenseTotalPreview)" class="w-full p-2.5 bg-white border border-amber-300 rounded-xl font-black text-amber-800 text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500" placeholder="Ej: $ 150.000" required>
             </div>
           </div>
         </div>
@@ -1672,15 +1672,15 @@
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Salario Básico ($) *</label>
-              <input type="number" id="pay-base" oninput="updateNewPayrollNetPreview()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" placeholder="800000" min="0" step="any" required>
+              <input type="text" id="pay-base" oninput="formatCurrencyInput(this, updateNewPayrollNetPreview)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" placeholder="Ej: $ 800.000" required>
             </div>
             <div>
               <label class="block font-bold text-emerald-700 mb-1">Bonificaciones ($)</label>
-              <input type="number" id="pay-bonuses" oninput="updateNewPayrollNetPreview()" class="w-full p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-xl font-bold text-emerald-800 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" value="0" min="0" step="any">
+              <input type="text" id="pay-bonuses" oninput="formatCurrencyInput(this, updateNewPayrollNetPreview)" class="w-full p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-xl font-bold text-emerald-800 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" value="$ 0">
             </div>
             <div>
               <label class="block font-bold text-rose-700 mb-1">Deducciones ($)</label>
-              <input type="number" id="pay-deductions" oninput="updateNewPayrollNetPreview()" class="w-full p-2.5 bg-rose-50/60 border border-rose-200 rounded-xl font-bold text-rose-800 text-sm focus:border-rose-500 focus:ring-1 focus:ring-rose-500" value="0" min="0" step="any">
+              <input type="text" id="pay-deductions" oninput="formatCurrencyInput(this, updateNewPayrollNetPreview)" class="w-full p-2.5 bg-rose-50/60 border border-rose-200 rounded-xl font-bold text-rose-800 text-sm focus:border-rose-500 focus:ring-1 focus:ring-rose-500" value="$ 0">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Forma de Pago</label>
@@ -1860,15 +1860,15 @@
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Salario Básico ($) *</label>
-              <input type="number" id="edit-pay-base" oninput="updateEditPayrollNetPreview()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" min="0" step="any" required>
+              <input type="text" id="edit-pay-base" oninput="formatCurrencyInput(this, updateEditPayrollNetPreview)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" placeholder="Ej: $ 800.000" required>
             </div>
             <div>
               <label class="block font-bold text-emerald-700 mb-1">Bonificaciones ($)</label>
-              <input type="number" id="edit-pay-bonuses" oninput="updateEditPayrollNetPreview()" class="w-full p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-xl font-bold text-emerald-800 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" min="0" step="any">
+              <input type="text" id="edit-pay-bonuses" oninput="formatCurrencyInput(this, updateEditPayrollNetPreview)" class="w-full p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-xl font-bold text-emerald-800 text-sm focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" value="$ 0">
             </div>
             <div>
               <label class="block font-bold text-rose-700 mb-1">Deducciones ($)</label>
-              <input type="number" id="edit-pay-deductions" oninput="updateEditPayrollNetPreview()" class="w-full p-2.5 bg-rose-50/60 border border-rose-200 rounded-xl font-bold text-rose-800 text-sm focus:border-rose-500 focus:ring-1 focus:ring-rose-500" min="0" step="any">
+              <input type="text" id="edit-pay-deductions" oninput="formatCurrencyInput(this, updateEditPayrollNetPreview)" class="w-full p-2.5 bg-rose-50/60 border border-rose-200 rounded-xl font-bold text-rose-800 text-sm focus:border-rose-500 focus:ring-1 focus:ring-rose-500" value="$ 0">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Forma de Pago</label>
@@ -3329,21 +3329,21 @@
                 <span>Costo Alevinos / Siembra</span>
                 <span class="text-[10px] text-slate-400 font-normal">Inicial</span>
               </label>
-              <input type="number" id="harvest-cost-fingerlings" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="text" id="harvest-cost-fingerlings" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Alimento Concentrado</span>
                 <span class="text-[10px] text-emerald-600 font-semibold" id="harvest-feed-kg-label">0 kg</span>
               </label>
-              <input type="number" id="harvest-cost-feed" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="text" id="harvest-cost-feed" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Sanidad & Tratamientos</span>
                 <span class="text-[10px] text-slate-400 font-normal">Insumos</span>
               </label>
-              <input type="number" id="harvest-cost-health" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="text" id="harvest-cost-health" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
           </div>
 
@@ -3353,21 +3353,21 @@
                 <span>Gastos Operativos Prorrateados</span>
                 <span class="text-[10px] text-amber-700 font-semibold">Luz/ACPM/Mtto</span>
               </label>
-              <input type="number" id="harvest-cost-expenses" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="text" id="harvest-cost-expenses" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Nómina Mano de Obra</span>
                 <span class="text-[10px] text-cyan-700 font-semibold">Prorrateo granja</span>
               </label>
-              <input type="number" id="harvest-cost-payroll" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="text" id="harvest-cost-payroll" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Compras & Otros Insumos</span>
                 <span class="text-[10px] text-slate-400 font-normal">Directos</span>
               </label>
-              <input type="number" id="harvest-cost-purchases" step="any" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="0" oninput="onHarvestMetricsOrCostChange()">
+              <input type="text" id="harvest-cost-purchases" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
           </div>
 
@@ -3398,7 +3398,7 @@
             <div>
               <label class="block font-bold text-slate-700 mb-1">Precio de Venta ($ COP / kg) *</label>
               <div class="relative">
-                <input type="number" id="harvest-sale-price" step="any" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: 8500" value="8500" oninput="onHarvestMetricsOrCostChange()">
+                <input type="text" id="harvest-sale-price" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: $ 8.500" value="$ 8.500" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
                 <span class="absolute right-3 top-2.5 font-bold text-slate-400 text-xs">/ kg</span>
               </div>
             </div>
@@ -3546,11 +3546,11 @@
           </div>
           <div>
             <label class="block font-bold text-slate-800 mb-1">Precio Venta ($ COP/kg) *</label>
-            <input type="number" step="any" min="0" id="sale-price-per-kg" oninput="calculateSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm" placeholder="Ej: 8500" required>
+            <input type="text" id="sale-price-per-kg" oninput="formatCurrencyInput(this, calculateSaleFinancials)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm" placeholder="Ej: $ 8.500" required>
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Costo de Producción ($ COP/kg)</label>
-            <input type="number" step="any" min="0" id="sale-cost-per-kg" oninput="calculateSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 text-sm" placeholder="Ej: 5500">
+            <input type="text" id="sale-cost-per-kg" oninput="formatCurrencyInput(this, calculateSaleFinancials)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 text-sm" placeholder="Ej: $ 5.500">
           </div>
         </div>
 
@@ -3665,11 +3665,11 @@
           </div>
           <div>
             <label class="block font-bold text-slate-800 mb-1">Precio Venta ($ COP/kg) *</label>
-            <input type="number" step="any" min="0" id="edit-sale-price-per-kg" oninput="calculateEditSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm" required>
+            <input type="text" id="edit-sale-price-per-kg" oninput="formatCurrencyInput(this, calculateEditSaleFinancials)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-black text-slate-900 text-sm" placeholder="Ej: $ 8.500" required>
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Costo Producción ($ COP/kg)</label>
-            <input type="number" step="any" min="0" id="edit-sale-cost-per-kg" oninput="calculateEditSaleFinancials()" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 text-sm">
+            <input type="text" id="edit-sale-cost-per-kg" oninput="formatCurrencyInput(this, calculateEditSaleFinancials)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-600 text-sm" placeholder="Ej: $ 5.500">
           </div>
         </div>
 
@@ -4062,7 +4062,7 @@
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Salario Básico Mensual ($ COP) *</label>
-            <input type="number" id="emp-salary" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-black text-emerald-800" placeholder="Ej: 1600000" required>
+            <input type="text" id="emp-salary" oninput="formatCurrencyInput(this)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-black text-emerald-800" placeholder="Ej: $ 1.600.000" required>
           </div>
         </div>
         <div>
@@ -4140,7 +4140,7 @@
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Costo de Compra ($ COP)</label>
-            <input type="number" id="eq-purchase-cost" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-black text-emerald-800" placeholder="Ej: 4500000">
+            <input type="text" id="eq-purchase-cost" oninput="formatCurrencyInput(this)" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-black text-emerald-800" placeholder="Ej: $ 4.500.000">
           </div>
         </div>
 
@@ -4241,7 +4241,7 @@
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Costo Total ($ COP)</label>
-            <input type="number" id="mnt-cost" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-black text-rose-800" placeholder="0" value="0">
+            <input type="text" id="mnt-cost" oninput="formatCurrencyInput(this)" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-black text-rose-800" placeholder="$ 0" value="$ 0">
           </div>
         </div>
 
@@ -5198,7 +5198,7 @@
   <datalist id="purchase-inventory-datalist"></datalist>
 
   <!-- Application scripts with cache busting -->
-  <script src="js/data.js?v=1.0.12"></script>
-  <script src="js/app.js?v=1.0.12"></script>
+  <script src="js/data.js?v=1.0.13"></script>
+  <script src="js/app.js?v=1.0.13"></script>
 </body>
 </html>

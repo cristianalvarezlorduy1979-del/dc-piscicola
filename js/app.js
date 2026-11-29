@@ -3165,6 +3165,30 @@ function formatCurrency(amount) {
   });
 }
 
+function parseCurrency(val) {
+  if (val === null || val === undefined) return 0;
+  if (typeof val === 'number') return isNaN(val) ? 0 : val;
+  const digitsOnly = String(val).replace(/[^0-9-]/g, '');
+  if (!digitsOnly) return 0;
+  return parseFloat(digitsOnly) || 0;
+}
+window.parseCurrency = parseCurrency;
+
+function formatCurrencyInput(input, callback) {
+  if (!input) return;
+  const raw = String(input.value || '').replace(/\D/g, '');
+  if (!raw) {
+    input.value = '';
+  } else {
+    const num = parseInt(raw, 10);
+    input.value = '$ ' + num.toLocaleString('es-CO');
+  }
+  if (typeof callback === 'function') {
+    callback();
+  }
+}
+window.formatCurrencyInput = formatCurrencyInput;
+
 function formatDate(dateStr) {
   if (!dateStr) return '-';
   try {
@@ -9693,7 +9717,7 @@ function onInventoryEntryProductChange(itemId) {
 
   if (item) {
     if (badge) badge.innerText = item.category === 'alimento' ? 'kg' : (item.unit || 'kg');
-    if (costInput) costInput.value = item.category === 'alimento' ? item.costPerKg : item.costPerUnit;
+    if (costInput) costInput.value = formatCurrency(item.category === 'alimento' ? item.costPerKg : item.costPerUnit);
   }
 }
 
@@ -9708,7 +9732,7 @@ function onFeedInventorySelect(itemIdOrName) {
   if (item) {
     if (hiddenBrand) hiddenBrand.value = item.name;
     if (proteinInput) proteinInput.value = item.proteinPct || 32;
-    if (costInput) costInput.value = item.costPerKg || 4200;
+    if (costInput) costInput.value = formatCurrency(item.costPerKg || 4200);
     if (availStock) availStock.innerText = `${formatNumber(item.currentStockKg, 1)} kg`;
     if (availBultos) availBultos.innerText = `(~${Math.floor(item.currentStockKg / 40)} bultos)`;
     checkFeedStockWarning(document.getElementById('feed-kg') ? document.getElementById('feed-kg').value : 0);
@@ -10322,7 +10346,7 @@ function createPurchaseItemRowHtml(rowId, rowNum = 1, itemData = null) {
 
         <div class="sm:col-span-2">
           <label class="block font-semibold text-slate-600 text-[11px] mb-1">Precio Unit. ($) *</label>
-          <input type="number" step="1" min="0" class="pur-item-price w-full p-2 bg-white border border-slate-200 rounded-xl text-xs font-black text-slate-900" placeholder="0" value="${price}" oninput="onPurchaseRowCalculation(this)" required>
+          <input type="text" class="pur-item-price w-full p-2 bg-white border border-slate-200 rounded-xl text-xs font-black text-slate-900" placeholder="$ 0" value="${price > 0 ? formatCurrency(price) : '$ 0'}" oninput="formatCurrencyInput(this, () => onPurchaseRowCalculation(this))" required>
         </div>
 
         <div class="sm:col-span-2 text-right">
@@ -10435,8 +10459,8 @@ function onPurchaseRowSearchInput(inputEl) {
       if (optExists) unitSelect.value = unit;
       else unitSelect.value = isAlimentoCategory(cat) ? 'kg' : 'unidades';
     }
-    if (priceInput && (!priceInput.value || parseFloat(priceInput.value) === 0) && cost > 0) {
-      priceInput.value = cost;
+    if (priceInput && (!priceInput.value || parseCurrency(priceInput.value) === 0) && cost > 0) {
+      priceInput.value = formatCurrency(cost);
     }
   } else {
     if (idHidden) idHidden.value = '';
@@ -10489,8 +10513,8 @@ function onPurchaseRowProductChange(selectEl) {
         if (optExists) unitSelect.value = unit;
         else unitSelect.value = isAlimentoCategory(cat) ? 'kg' : 'unidades';
       }
-      if (priceInput && (!priceInput.value || parseFloat(priceInput.value) === 0)) {
-        priceInput.value = cost;
+      if (priceInput && (!priceInput.value || parseCurrency(priceInput.value) === 0)) {
+        priceInput.value = formatCurrency(cost);
       }
     }
   }
@@ -10517,7 +10541,7 @@ function onPurchaseRowCalculation(el) {
   }
 
   const qty = parseFloat(row.querySelector('.pur-item-qty').value) || 0;
-  const price = parseFloat(row.querySelector('.pur-item-price').value) || 0;
+  const price = parseCurrency(row.querySelector('.pur-item-price')?.value) || 0;
   const subtotal = Math.round(qty * price);
 
   const subtotalDisplay = row.querySelector('.pur-item-subtotal-display');
@@ -10617,7 +10641,7 @@ function submitNewPurchase(event) {
     const cat = row.querySelector('.pur-item-cat').value;
     const qty = parseFloat(row.querySelector('.pur-item-qty').value) || 0;
     const unit = row.querySelector('.pur-item-unit').value;
-    const unitPrice = parseFloat(row.querySelector('.pur-item-price').value) || 0;
+    const unitPrice = parseCurrency(row.querySelector('.pur-item-price')?.value) || 0;
     const subtotal = Math.round(qty * unitPrice);
 
     if (desc && qty > 0) {
@@ -10981,7 +11005,7 @@ function submitEditPurchase(event) {
     const cat = row.querySelector('.pur-item-cat').value;
     const qty = parseFloat(row.querySelector('.pur-item-qty').value) || 0;
     const unit = row.querySelector('.pur-item-unit').value;
-    const unitPrice = parseFloat(row.querySelector('.pur-item-price').value) || 0;
+    const unitPrice = parseCurrency(row.querySelector('.pur-item-price')?.value) || 0;
     const subtotal = Math.round(qty * unitPrice);
 
     if (desc && qty > 0) {
@@ -11293,7 +11317,7 @@ function openEditExpenseModal(expenseId) {
   if (methodSelect) methodSelect.value = expense.paymentMethod || 'Transferencia Bancaria';
   if (receiptRefInput) receiptRefInput.value = expense.receiptRef || expense.id;
   if (descInput) descInput.value = expense.description || '';
-  if (amountInput) amountInput.value = expense.amount || 0;
+  if (amountInput) amountInput.value = formatCurrency(expense.amount || 0);
   if (badgeEl) badgeEl.innerText = expense.receiptRef || expense.id;
   updateEditExpenseTotalPreview();
 
@@ -11320,7 +11344,7 @@ function submitEditExpense(event) {
   const paymentMethod = document.getElementById('edit-exp-method').value;
   const receiptRef = document.getElementById('edit-exp-receipt-ref').value.trim();
   const description = document.getElementById('edit-exp-description').value.trim();
-  const amount = parseFloat(document.getElementById('edit-exp-amount').value) || 0;
+  const amount = parseCurrency(document.getElementById('edit-exp-amount').value) || 0;
 
   // Actualización no destructiva de los datos del gasto existente
   expense.date = date;
@@ -11364,13 +11388,13 @@ function deleteExpense(expenseId) {
 }
 
 function updateNewExpenseTotalPreview() {
-  const amount = parseFloat(document.getElementById('exp-amount')?.value) || 0;
+  const amount = parseCurrency(document.getElementById('exp-amount')?.value) || 0;
   const display = document.getElementById('exp-total-display');
   if (display) display.innerText = formatCurrency(amount);
 }
 
 function updateEditExpenseTotalPreview() {
-  const amount = parseFloat(document.getElementById('edit-exp-amount')?.value) || 0;
+  const amount = parseCurrency(document.getElementById('edit-exp-amount')?.value) || 0;
   const display = document.getElementById('edit-exp-total-display');
   if (display) display.innerText = formatCurrency(amount);
 }
@@ -11648,9 +11672,9 @@ function openEditPayrollPaymentModal(payId) {
   if (idInput) idInput.value = p.id;
   if (dateInput) dateInput.value = p.date || '';
   if (periodInput) periodInput.value = p.period || '';
-  if (baseInput) baseInput.value = p.baseSalary || 0;
-  if (bonusesInput) bonusesInput.value = p.bonuses || 0;
-  if (deductionsInput) deductionsInput.value = p.deductions || 0;
+  if (baseInput) baseInput.value = formatCurrency(p.baseSalary || 0);
+  if (bonusesInput) bonusesInput.value = formatCurrency(p.bonuses || 0);
+  if (deductionsInput) deductionsInput.value = formatCurrency(p.deductions || 0);
   if (methodSelect) methodSelect.value = p.paymentMethod || 'Efectivo en Granja';
   if (badgeEl) badgeEl.innerText = p.id;
 
@@ -11659,9 +11683,9 @@ function openEditPayrollPaymentModal(payId) {
 }
 
 function updateNewPayrollNetPreview() {
-  const base = parseFloat(document.getElementById('pay-base')?.value) || 0;
-  const bon = parseFloat(document.getElementById('pay-bonuses')?.value) || 0;
-  const ded = parseFloat(document.getElementById('pay-deductions')?.value) || 0;
+  const base = parseCurrency(document.getElementById('pay-base')?.value) || 0;
+  const bon = parseCurrency(document.getElementById('pay-bonuses')?.value) || 0;
+  const ded = parseCurrency(document.getElementById('pay-deductions')?.value) || 0;
   const net = base + bon - ded;
   const previewEl = document.getElementById('pay-net-display');
   if (previewEl) {
@@ -11670,9 +11694,9 @@ function updateNewPayrollNetPreview() {
 }
 
 function updateEditPayrollNetPreview() {
-  const base = parseFloat(document.getElementById('edit-pay-base')?.value) || 0;
-  const bon = parseFloat(document.getElementById('edit-pay-bonuses')?.value) || 0;
-  const ded = parseFloat(document.getElementById('edit-pay-deductions')?.value) || 0;
+  const base = parseCurrency(document.getElementById('edit-pay-base')?.value) || 0;
+  const bon = parseCurrency(document.getElementById('edit-pay-bonuses')?.value) || 0;
+  const ded = parseCurrency(document.getElementById('edit-pay-deductions')?.value) || 0;
   const net = base + bon - ded;
   const previewEl = document.getElementById('edit-pay-net-preview');
   if (previewEl) {
@@ -11697,9 +11721,9 @@ function submitEditPayrollPayment(event) {
   const employeeId = document.getElementById('edit-pay-emp-id').value;
   const date = document.getElementById('edit-pay-date').value || p.date;
   const period = document.getElementById('edit-pay-period').value.trim();
-  const baseSalary = parseFloat(document.getElementById('edit-pay-base').value) || 0;
-  const bonuses = parseFloat(document.getElementById('edit-pay-bonuses').value) || 0;
-  const deductions = parseFloat(document.getElementById('edit-pay-deductions').value) || 0;
+  const baseSalary = parseCurrency(document.getElementById('edit-pay-base').value) || 0;
+  const bonuses = parseCurrency(document.getElementById('edit-pay-bonuses').value) || 0;
+  const deductions = parseCurrency(document.getElementById('edit-pay-deductions').value) || 0;
   const netPaid = baseSalary + bonuses - deductions;
   const paymentMethod = document.getElementById('edit-pay-method').value;
 
@@ -13586,7 +13610,7 @@ function setupQuickModals() {
       const feedBrand = document.getElementById('feed-brand').value || (document.getElementById('feed-brand-select') ? document.getElementById('feed-brand-select').value : 'Italcol Mojarra');
       const proteinPct = parseFloat(document.getElementById('feed-protein').value) || 32;
       const kg = parseFloat(document.getElementById('feed-kg').value) || 0;
-      const costPerKg = parseFloat(document.getElementById('feed-cost').value) || 4200;
+      const costPerKg = parseCurrency(document.getElementById('feed-cost').value) || 4200;
       const rationTimes = parseInt(document.getElementById('feed-rations').value) || 3;
       const notes = document.getElementById('feed-notes').value;
 
@@ -14105,7 +14129,7 @@ function setupQuickModals() {
       const category = document.getElementById('exp-category').value;
       const recipient = document.getElementById('exp-recipient').value;
       const description = document.getElementById('exp-description').value;
-      const amount = parseFloat(document.getElementById('exp-amount').value) || 0;
+      const amount = parseCurrency(document.getElementById('exp-amount').value) || 0;
       const paymentMethod = document.getElementById('exp-method').value;
 
       const newExpense = {
@@ -14142,9 +14166,9 @@ function setupQuickModals() {
       const employeeId = document.getElementById('pay-emp-id').value;
       const date = document.getElementById('pay-date').value || new Date().toISOString().slice(0, 10);
       const period = document.getElementById('pay-period').value;
-      const baseSalary = parseFloat(document.getElementById('pay-base').value) || 0;
-      const bonuses = parseFloat(document.getElementById('pay-bonuses').value) || 0;
-      const deductions = parseFloat(document.getElementById('pay-deductions').value) || 0;
+      const baseSalary = parseCurrency(document.getElementById('pay-base').value) || 0;
+      const bonuses = parseCurrency(document.getElementById('pay-bonuses').value) || 0;
+      const deductions = parseCurrency(document.getElementById('pay-deductions').value) || 0;
       const netPaid = baseSalary + bonuses - deductions;
       const paymentMethod = document.getElementById('pay-method').value;
 
@@ -15217,13 +15241,13 @@ function autoRecalculateCycleCosts() {
   const costPayrollInput = document.getElementById('harvest-cost-payroll');
   const costPurchasesInput = document.getElementById('harvest-cost-purchases');
 
-  if (costFingerlingsInput) costFingerlingsInput.value = calc.costFingerlings;
-  if (costFeedInput) costFeedInput.value = calc.costFeed;
+  if (costFingerlingsInput) costFingerlingsInput.value = formatCurrency(calc.costFingerlings);
+  if (costFeedInput) costFeedInput.value = formatCurrency(calc.costFeed);
   if (feedKgLabel) feedKgLabel.innerText = `~${formatNumber(calc.feedKg, 0)} kg`;
-  if (costHealthInput) costHealthInput.value = calc.costHealth;
-  if (costExpensesInput) costExpensesInput.value = calc.costExpenses;
-  if (costPayrollInput) costPayrollInput.value = calc.costPayroll;
-  if (costPurchasesInput) costPurchasesInput.value = calc.costPurchases;
+  if (costHealthInput) costHealthInput.value = formatCurrency(calc.costHealth);
+  if (costExpensesInput) costExpensesInput.value = formatCurrency(calc.costExpenses);
+  if (costPayrollInput) costPayrollInput.value = formatCurrency(calc.costPayroll);
+  if (costPurchasesInput) costPurchasesInput.value = formatCurrency(calc.costPurchases);
 
   onHarvestMetricsOrCostChange();
 }
@@ -15246,13 +15270,13 @@ function onHarvestMetricsOrCostChange() {
     survivalBadge.innerText = fishCount > 0 ? `${survivalPct}%` : '-';
   }
 
-  // Cost inputs
-  const cFingerlings = parseFloat(document.getElementById('harvest-cost-fingerlings').value) || 0;
-  const cFeed = parseFloat(document.getElementById('harvest-cost-feed').value) || 0;
-  const cHealth = parseFloat(document.getElementById('harvest-cost-health').value) || 0;
-  const cExpenses = parseFloat(document.getElementById('harvest-cost-expenses').value) || 0;
-  const cPayroll = parseFloat(document.getElementById('harvest-cost-payroll').value) || 0;
-  const cPurchases = parseFloat(document.getElementById('harvest-cost-purchases').value) || 0;
+  // Cost inputs en formato moneda
+  const cFingerlings = parseCurrency(document.getElementById('harvest-cost-fingerlings')?.value) || 0;
+  const cFeed = parseCurrency(document.getElementById('harvest-cost-feed')?.value) || 0;
+  const cHealth = parseCurrency(document.getElementById('harvest-cost-health')?.value) || 0;
+  const cExpenses = parseCurrency(document.getElementById('harvest-cost-expenses')?.value) || 0;
+  const cPayroll = parseCurrency(document.getElementById('harvest-cost-payroll')?.value) || 0;
+  const cPurchases = parseCurrency(document.getElementById('harvest-cost-purchases')?.value) || 0;
 
   const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll + cPurchases;
   
@@ -15274,7 +15298,7 @@ function onHarvestMetricsOrCostChange() {
   }
 
   // Commercial revenue & profit (calculado sobre los kilos desviscerados entregados al cliente)
-  const salePrice = parseFloat(document.getElementById('harvest-sale-price').value) || 0;
+  const salePrice = parseCurrency(document.getElementById('harvest-sale-price')?.value) || 0;
   const effectiveKgSold = (guttedKg > 0) ? guttedKg : totalKg;
   const revenue = effectiveKgSold * salePrice;
   const profit = revenue - totalCost;
@@ -15332,13 +15356,13 @@ function saveHarvestRecord(event) {
   const initialFish = (batch && batch.initialQuantity) ? batch.initialQuantity : fishCount;
   const survivalRatePct = Math.min(100, Math.round(((fishCount / initialFish) * 100) * 10) / 10);
 
-  // Costs
-  const cFingerlings = parseFloat(document.getElementById('harvest-cost-fingerlings').value) || 0;
-  const cFeed = parseFloat(document.getElementById('harvest-cost-feed').value) || 0;
-  const cHealth = parseFloat(document.getElementById('harvest-cost-health').value) || 0;
-  const cExpenses = parseFloat(document.getElementById('harvest-cost-expenses').value) || 0;
-  const cPayroll = parseFloat(document.getElementById('harvest-cost-payroll').value) || 0;
-  const cPurchases = parseFloat(document.getElementById('harvest-cost-purchases').value) || 0;
+  // Costs en formato moneda
+  const cFingerlings = parseCurrency(document.getElementById('harvest-cost-fingerlings')?.value) || 0;
+  const cFeed = parseCurrency(document.getElementById('harvest-cost-feed')?.value) || 0;
+  const cHealth = parseCurrency(document.getElementById('harvest-cost-health')?.value) || 0;
+  const cExpenses = parseCurrency(document.getElementById('harvest-cost-expenses')?.value) || 0;
+  const cPayroll = parseCurrency(document.getElementById('harvest-cost-payroll')?.value) || 0;
+  const cPurchases = parseCurrency(document.getElementById('harvest-cost-purchases')?.value) || 0;
   const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll + cPurchases;
   
   // Como solicitó el usuario: el costo por kilo resultante debe ser sacado del total de kilos cosechados
@@ -15346,7 +15370,7 @@ function saveHarvestRecord(event) {
   const costPerKgGutted = guttedKg > 0 ? (Math.round((totalCost / guttedKg) * 10) / 10) : costPerKg;
 
   // Commercial: Liquidación de venta con base en los kilos desviscerados entregados
-  const salePricePerKg = parseFloat(document.getElementById('harvest-sale-price').value) || 0;
+  const salePricePerKg = parseCurrency(document.getElementById('harvest-sale-price')?.value) || 0;
   const effectiveKgSold = (guttedKg > 0) ? guttedKg : totalKg;
   const totalRevenue = Math.round(effectiveKgSold * salePricePerKg);
   const grossProfit = Math.round(totalRevenue - totalCost);
@@ -16244,7 +16268,7 @@ function onSaleHarvestSelectChange(harvestId) {
 
     const costInput = document.getElementById('sale-cost-per-kg');
     if (costInput) {
-      costInput.value = Math.round(harvest.costPerKg || 0);
+      costInput.value = formatCurrency(Math.round(harvest.costPerKg || 0));
     }
 
     if (badge) {
@@ -16263,8 +16287,8 @@ function onSaleHarvestSelectChange(harvestId) {
 
 function calculateSaleFinancials() {
   const qty = parseFloat(document.getElementById('sale-quantity')?.value) || 0;
-  const price = parseFloat(document.getElementById('sale-price-per-kg')?.value) || 0;
-  const cost = parseFloat(document.getElementById('sale-cost-per-kg')?.value) || 0;
+  const price = parseCurrency(document.getElementById('sale-price-per-kg')?.value) || 0;
+  const cost = parseCurrency(document.getElementById('sale-cost-per-kg')?.value) || 0;
 
   const total = qty * price;
   const totalCost = qty * cost;
@@ -16303,8 +16327,8 @@ function submitNewSale(event) {
   const harvestId = document.getElementById('sale-harvest-id').value;
   const product = document.getElementById('sale-product').value.trim() || 'Tilapia entera fresca';
   const quantityKg = parseFloat(document.getElementById('sale-quantity').value) || 0;
-  const unitPrice = parseFloat(document.getElementById('sale-price-per-kg').value) || 0;
-  const costPerKg = parseFloat(document.getElementById('sale-cost-per-kg').value) || 0;
+  const unitPrice = parseCurrency(document.getElementById('sale-price-per-kg').value) || 0;
+  const costPerKg = parseCurrency(document.getElementById('sale-cost-per-kg').value) || 0;
   const paymentMethod = document.getElementById('sale-payment-method').value || 'contado';
   const paymentStatus = document.getElementById('sale-payment-status').value || 'pagado';
   const notes = document.getElementById('sale-notes').value.trim();
@@ -16397,8 +16421,8 @@ function openEditSaleModal(saleId) {
 
   setVal('edit-sale-product', sale.product || '');
   setVal('edit-sale-quantity', sale.quantityKg || 0);
-  setVal('edit-sale-price-per-kg', sale.unitPrice || 0);
-  setVal('edit-sale-cost-per-kg', sale.productionCostPerKg || 0);
+  setVal('edit-sale-price-per-kg', formatCurrency(sale.unitPrice || 0));
+  setVal('edit-sale-cost-per-kg', formatCurrency(sale.productionCostPerKg || 0));
   setVal('edit-sale-payment-method', sale.paymentMethod || 'contado');
   setVal('edit-sale-payment-status', sale.paymentStatus || 'pagado');
   setVal('edit-sale-notes', sale.notes || '');
@@ -16415,8 +16439,8 @@ function onEditSaleHarvestSelectChange(harvestId) {
       prodInput.value = `${harvest.species} fresca`;
     }
     const costInput = document.getElementById('edit-sale-cost-per-kg');
-    if (costInput && (!costInput.value || parseFloat(costInput.value) === 0)) {
-      costInput.value = Math.round(harvest.costPerKg || 0);
+    if (costInput && (!costInput.value || parseCurrency(costInput.value) === 0)) {
+      costInput.value = formatCurrency(Math.round(harvest.costPerKg || 0));
     }
   }
   calculateEditSaleFinancials();
@@ -16424,8 +16448,8 @@ function onEditSaleHarvestSelectChange(harvestId) {
 
 function calculateEditSaleFinancials() {
   const qty = parseFloat(document.getElementById('edit-sale-quantity')?.value) || 0;
-  const price = parseFloat(document.getElementById('edit-sale-price-per-kg')?.value) || 0;
-  const cost = parseFloat(document.getElementById('edit-sale-cost-per-kg')?.value) || 0;
+  const price = parseCurrency(document.getElementById('edit-sale-price-per-kg')?.value) || 0;
+  const cost = parseCurrency(document.getElementById('edit-sale-cost-per-kg')?.value) || 0;
 
   const total = qty * price;
   const totalCost = qty * cost;
@@ -16471,8 +16495,8 @@ function submitEditSale(event) {
   const harvestId = document.getElementById('edit-sale-harvest-id').value;
   const product = document.getElementById('edit-sale-product').value.trim();
   const quantityKg = parseFloat(document.getElementById('edit-sale-quantity').value) || 0;
-  const unitPrice = parseFloat(document.getElementById('edit-sale-price-per-kg').value) || 0;
-  const costPerKg = parseFloat(document.getElementById('edit-sale-cost-per-kg').value) || 0;
+  const unitPrice = parseCurrency(document.getElementById('edit-sale-price-per-kg').value) || 0;
+  const costPerKg = parseCurrency(document.getElementById('edit-sale-cost-per-kg').value) || 0;
   const paymentMethod = document.getElementById('edit-sale-payment-method').value || 'contado';
   const paymentStatus = document.getElementById('edit-sale-payment-status').value || 'pagado';
   const notes = document.getElementById('edit-sale-notes').value.trim();
@@ -18406,7 +18430,7 @@ function submitNewEmployee(event) {
   const phone = document.getElementById('emp-phone') ? document.getElementById('emp-phone').value.trim() : '';
   const role = document.getElementById('emp-role') ? document.getElementById('emp-role').value : 'Operario de Campo';
   const hireDate = document.getElementById('emp-start-date') && document.getElementById('emp-start-date').value ? document.getElementById('emp-start-date').value : new Date().toISOString().slice(0, 10);
-  const salary = parseFloat(document.getElementById('emp-salary') ? document.getElementById('emp-salary').value : 0) || 1600000;
+  const salary = parseCurrency(document.getElementById('emp-salary') ? document.getElementById('emp-salary').value : 0) || 1600000;
   const bank = document.getElementById('emp-bank') ? document.getElementById('emp-bank').value.trim() : '';
 
   if (!name || !doc || !phone) {
@@ -19863,7 +19887,7 @@ function submitNewEquipment(event) {
   const model = document.getElementById('eq-model') ? document.getElementById('eq-model').value.trim() : '';
   const serialNumber = document.getElementById('eq-serial') ? document.getElementById('eq-serial').value.trim() : '';
   const purchaseDate = document.getElementById('eq-purchase-date') ? document.getElementById('eq-purchase-date').value : new Date().toISOString().slice(0, 10);
-  const purchaseCost = parseFloat(document.getElementById('eq-purchase-cost') ? document.getElementById('eq-purchase-cost').value : 0) || 0;
+  const purchaseCost = parseCurrency(document.getElementById('eq-purchase-cost') ? document.getElementById('eq-purchase-cost').value : 0) || 0;
   const supplier = getSelectedSupplierValue('eq-supplier', 'eq-custom-supplier', '');
   const warrantyMonths = parseInt(document.getElementById('eq-warranty-months') ? document.getElementById('eq-warranty-months').value : 12, 10) || 12;
   const warrantyContact = document.getElementById('eq-warranty-contact') ? document.getElementById('eq-warranty-contact').value.trim() : '';
@@ -19922,7 +19946,7 @@ function submitNewMaintenanceLog(event) {
   const date = document.getElementById('mnt-date') ? document.getElementById('mnt-date').value : new Date().toISOString().slice(0, 10);
   const type = document.getElementById('mnt-type') ? document.getElementById('mnt-type').value : 'preventivo';
   const covered = document.getElementById('mnt-covered-warranty') ? document.getElementById('mnt-covered-warranty').value === 'si' : false;
-  const cost = covered ? 0 : (parseFloat(document.getElementById('mnt-cost') ? document.getElementById('mnt-cost').value : 0) || 0);
+  const cost = covered ? 0 : (parseCurrency(document.getElementById('mnt-cost') ? document.getElementById('mnt-cost').value : 0) || 0);
   const technician = document.getElementById('mnt-technician') ? document.getElementById('mnt-technician').value.trim() : '';
   const description = document.getElementById('mnt-description') ? document.getElementById('mnt-description').value.trim() : '';
   const partsReplaced = document.getElementById('mnt-parts') ? document.getElementById('mnt-parts').value.trim() : '';
