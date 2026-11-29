@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS: Local high-reliability bundle with CDN fallback -->
-  <script src="js/tailwind.js?v=1.0.14"></script>
+  <script src="js/tailwind.js?v=1.0.15"></script>
   <script>
     if (typeof tailwind === 'undefined') {
       document.write('<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>');
@@ -66,7 +66,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
 
   <!-- Custom styles -->
-  <link rel="stylesheet" href="css/styles.css?v=1.0.14">
+  <link rel="stylesheet" href="css/styles.css?v=1.0.15">
   <!-- Google reCAPTCHA v3 (Invisible) -->
   <script src="https://www.google.com/recaptcha/api.js?render=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"></script>
   <style>
@@ -3327,47 +3327,40 @@
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Costo Alevinos / Siembra</span>
-                <span id="harvest-cost-fingerlings-source" class="text-[10px] text-emerald-700 font-semibold">$ 90/pez (Compra)</span>
+                <span id="harvest-cost-fingerlings-source" class="text-[10px] text-emerald-700 font-semibold">$ 90/pez</span>
               </label>
-              <input type="text" id="harvest-cost-fingerlings" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
+              <input type="text" id="harvest-cost-fingerlings" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="this.dataset.manualOverride='true'; formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Alimento Concentrado</span>
-                <span class="text-[10px] text-emerald-600 font-semibold" id="harvest-feed-kg-label">0 kg</span>
+                <span class="text-[10px] text-emerald-600 font-semibold" id="harvest-feed-kg-label">0 kg (Sin raciones)</span>
               </label>
               <input type="text" id="harvest-cost-feed" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Sanidad & Tratamientos</span>
-                <span class="text-[10px] text-slate-400 font-normal">Insumos</span>
+                <span id="harvest-meds-count-label" class="text-[10px] text-slate-400 font-normal">0 tratamientos</span>
               </label>
               <input type="text" id="harvest-cost-health" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
-                <span>Gastos Operativos Prorrateados</span>
-                <span class="text-[10px] text-amber-700 font-semibold">Luz/ACPM/Mtto</span>
-              </label>
-              <input type="text" id="harvest-cost-expenses" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
-            </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Nómina Mano de Obra</span>
-                <span class="text-[10px] text-cyan-700 font-semibold">Prorrateo granja</span>
+                <span id="harvest-payroll-active-label" class="text-[10px] text-cyan-700 font-semibold">Prorrateo estanques activos</span>
               </label>
               <input type="text" id="harvest-cost-payroll" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
-                <span>Compras & Otros Insumos</span>
-                <span class="text-[10px] text-slate-400 font-normal">Directos</span>
+                <span>Gastos Operativos Prorrateados</span>
+                <span id="harvest-expenses-active-label" class="text-[10px] text-amber-700 font-semibold">Peajes/Combustible/Servicios</span>
               </label>
-              <input type="text" id="harvest-cost-purchases" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
+              <input type="text" id="harvest-cost-expenses" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
           </div>
 
@@ -5198,7 +5191,7 @@
   <datalist id="purchase-inventory-datalist"></datalist>
 
   <!-- Application scripts with cache busting -->
-  <script src="js/data.js?v=1.0.14"></script>
-  <script src="js/app.js?v=1.0.14"></script>
+  <script src="js/data.js?v=1.0.15"></script>
+  <script src="js/app.js?v=1.0.15"></script>
 </body>
 </html>

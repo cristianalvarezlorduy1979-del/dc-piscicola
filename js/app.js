@@ -14976,9 +14976,12 @@ function getAlevinoPurchaseUnitPriceInfo(species, stockingDate) {
   return { unitPrice: 90, source: 'Compra estándar' };
 }
 
-function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg) {
+function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg, fishCount) {
   const hDate = harvestDate || new Date().toISOString().slice(0, 10);
   const kgCosechados = Math.max(0, parseFloat(totalKg) || 0);
+  const fishHarvested = fishCount !== undefined
+    ? Math.max(0, parseInt(fishCount, 10) || 0)
+    : Math.max(0, parseInt(document.getElementById('harvest-fish-count')?.value, 10) || 0);
 
   // 1. Encontrar el lote correspondiente
   let batch = (appData.batches || []).find(b => b.id === batchId);
@@ -14986,14 +14989,14 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg) {
     batch = (appData.batches || []).find(b => b.unitId === unitId && b.status === 'activo');
   }
 
-  const stockingDate = (batch && batch.stockingDate) ? batch.stockingDate : '2026-05-01';
-  const cycleDays = Math.max(1, daysBetween(stockingDate, hDate));
+  const stockingDate = (batch && batch.stockingDate) ? batch.stockingDate : '';
+  const cycleDays = stockingDate ? Math.max(1, daysBetween(stockingDate, hDate)) : 1;
   const species = (batch && batch.species) ? batch.species : 'Tilapia Roja';
-  const initialFish = (batch && batch.initialQuantity) ? batch.initialQuantity : 5000;
+  const initialFish = (batch && batch.initialQuantity) ? batch.initialQuantity : (fishHarvested || 5000);
   const currentFish = (batch && batch.currentQuantity !== undefined) ? batch.currentQuantity : initialFish;
 
   // 2. Costo de Alevinos / Siembra Inicial
-  // Se obtiene el valor unitario real desde las compras registradas de alevinos (ej: $90/unidad)
+  // REGLA: Con base estricta en las unidades de pescado COSECHADAS (ej: 500 unidades cosechadas * $90 = $45.000).
   let unitPrice = 0;
   let priceSource = 'Compra';
 
@@ -15002,68 +15005,92 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg) {
     priceSource = 'Lote Siembra';
   } else {
     const priceInfo = getAlevinoPurchaseUnitPriceInfo(species, stockingDate);
-    unitPrice = priceInfo.unitPrice;
-    priceSource = priceInfo.source;
+    unitPrice = priceInfo.unitPrice || 90;
+    priceSource = priceInfo.source || 'Compra';
   }
 
-  let costFingerlings = 0;
-  if (batch && batch.fingerlingsCost && batch.fingerlingsCostManual) {
-    costFingerlings = parseFloat(batch.fingerlingsCost) || 0;
-  } else {
-    costFingerlings = Math.round(initialFish * unitPrice);
-  }
+  const costFingerlings = Math.round(fishHarvested * unitPrice);
 
   // 3. Costo de Alimento Concentrado
-  // Filtrar raciones registradas para esta unidad en el rango entre siembra y cosecha
+  // REGLA: ÚNICA Y EXCLUSIVAMENTE con los ingresos/raciones registradas en este estanque en el ciclo.
+  // Si no hay raciones registradas para esta unidad, es estrictamente $ 0 (sin proyecciones teóricas).
   const feedsInCycle = (appData.feedings || []).filter(f => {
     return f.unitId === unitId && (!stockingDate || f.date >= stockingDate) && f.date <= hDate;
   });
 
   const recordedFeedKg = feedsInCycle.reduce((s, f) => s + (parseFloat(f.kg) || 0), 0);
-  const recordedFeedCost = feedsInCycle.reduce((s, f) => s + ((parseFloat(f.kg) || 0) * (parseFloat(f.costPerKg) || 4200)), 0);
+  const recordedFeedCost = feedsInCycle.reduce((s, f) => s + ((parseFloat(f.kg) || 0) * (parseFloat(f.costPerKg) || 0)), 0);
 
-  let costFeed = 0;
-  let estimatedFeedKg = 0;
+  const costFeed = Math.round(recordedFeedCost);
+  const estimatedFeedKg = Math.round(recordedFeedKg * 10) / 10;
 
-  // Si existen registros diarios completos en el ciclo
-  if (recordedFeedKg > 0 && feedsInCycle.length >= Math.min(30, cycleDays * 0.4)) {
-    costFeed = Math.round(recordedFeedCost);
-    estimatedFeedKg = Math.round(recordedFeedKg);
-  } else {
-    // En caso de que se hayan registrado pocas planillas de demostración, proyectar el consumo biológico exacto con FCR 1.32
-    const targetBiomassKg = kgCosechados > 0 ? kgCosechados : ((currentFish * (batch ? batch.currentAvgWeightGrams || 450 : 450)) / 1000);
-    estimatedFeedKg = Math.round(targetBiomassKg * 1.32);
-    costFeed = Math.round(estimatedFeedKg * 4200);
-    if (recordedFeedCost > 0) {
-      costFeed = Math.max(costFeed, Math.round(recordedFeedCost));
-    }
-  }
-
-  // 4. Sanidad y Medicamentos
+  // 4. Sanidad & Tratamientos / Medicamentos
+  // REGLA: ÚNICA Y EXCLUSIVAMENTE con los tratamientos registrados en este estanque en el ciclo.
+  // Si no hay tratamientos registrados, es estrictamente $ 0.
   const medsInCycle = (appData.medications || []).filter(m => {
     return m.unitId === unitId && (!stockingDate || m.date >= stockingDate) && m.date <= hDate;
   });
-  // Si hay tratamientos registrados, estimar su costo promedio, o mínimo estándar de desinfección/sal (250,000 COP)
-  let costHealth = medsInCycle.length > 0 ? (medsInCycle.length * 180000) : 250000;
 
-  // 5. Gastos Operativos Prorrateados (Energía, Bombeo, Combustible, Mantenimiento, Fletes)
-  const activeUnitsCount = Math.max(1, (appData.units || []).filter(u => u.status === 'activo' || u.activeBatchId).length || 10);
-  const totalMonthlyExpenses = (appData.expenses || []).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
-  const monthlyExpensesRef = totalMonthlyExpenses > 1000000 ? totalMonthlyExpenses : 7600000;
-  const unitMonthlyExpense = monthlyExpensesRef / activeUnitsCount;
-  const costExpenses = Math.round(unitMonthlyExpense * (cycleDays / 30));
+  let costHealth = 0;
+  if (medsInCycle.length > 0) {
+    const medMovements = (appData.inventoryMovements || []).filter(mov => {
+      const isMed = String(mov.category || '').toLowerCase().includes('med') || isMedicamentoCategory(mov.category);
+      const isThisUnit = (mov.destination && mov.destination.includes(unitId)) || (mov.reference && mov.reference.includes(unitId));
+      const inDateRange = (!stockingDate || mov.date >= stockingDate) && mov.date <= hDate;
+      return mov.type === 'salida' && isMed && isThisUnit && inDateRange;
+    });
 
-  // 6. Nómina y Mano de Obra Prorrateada
-  const totalMonthlyPayroll = (appData.employees || []).reduce((s, e) => s + (parseFloat(e.salary) || 0), 0);
-  const monthlyPayrollRef = totalMonthlyPayroll > 1000000 ? totalMonthlyPayroll : 11750000;
-  const unitMonthlyPayroll = monthlyPayrollRef / activeUnitsCount;
-  const costPayroll = Math.round(unitMonthlyPayroll * (cycleDays / 30));
+    if (medMovements.length > 0) {
+      costHealth = medMovements.reduce((s, mov) => s + (parseFloat(mov.totalCost) || 0), 0);
+    } else {
+      costHealth = medsInCycle.reduce((s, m) => s + (parseFloat(m.cost) || parseFloat(m.totalCost) || 0), 0);
+    }
+  }
 
-  // 7. Compras Directas e Insumos Menores
-  const costPurchases = Math.round(350000 * (cycleDays / 90));
+  // 5. Conteo de Estanques / Unidades que tienen lote activo (para prorrateo de nómina y gastos)
+  // REGLA: Dividir exclusivamente entre los estanques que estén activos y tengan lote en cultivo.
+  const activeUnitsWithBatch = (appData.units || []).filter(u => {
+    const hasActiveBatch = (appData.batches || []).some(b => b.unitId === u.id && b.status === 'activo');
+    return hasActiveBatch || (u.activeBatchId && (u.status === 'activo' || !u.status));
+  });
+  const activeUnitsCount = Math.max(1, activeUnitsWithBatch.length);
 
-  // Costo Total Acumulado
-  const totalCost = costFingerlings + costFeed + costHealth + costExpenses + costPayroll + costPurchases;
+  // 6. Gastos Operativos Prorrateados (Peajes, Gasolina, Combustible, Servicios, etc.)
+  // REGLA: Dividir entre los estanques que tengan lote activo.
+  const expensesInCycle = (appData.expenses || []).filter(e => {
+    return (!stockingDate || e.date >= stockingDate) && e.date <= hDate;
+  });
+  const totalExpensesInCycle = expensesInCycle.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+
+  let costExpenses = 0;
+  if (totalExpensesInCycle > 0) {
+    costExpenses = Math.round(totalExpensesInCycle / activeUnitsCount);
+  } else {
+    const totalMonthlyExpenses = (appData.expenses || []).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+    if (totalMonthlyExpenses > 0) {
+      costExpenses = Math.round((totalMonthlyExpenses / activeUnitsCount) * (cycleDays / 30));
+    }
+  }
+
+  // 7. Nómina / Mano de Obra Prorrateada
+  // REGLA: Lo pagado durante ese tiempo dividido entre los estanques con lote activo.
+  const payrollInCycle = (appData.payrollPayments || []).filter(p => {
+    return (!stockingDate || p.date >= stockingDate) && p.date <= hDate;
+  });
+  const totalPayrollInCycle = payrollInCycle.reduce((s, p) => s + (parseFloat(p.netPaid) || parseFloat(p.baseSalary) || 0), 0);
+
+  let costPayroll = 0;
+  if (totalPayrollInCycle > 0) {
+    costPayroll = Math.round(totalPayrollInCycle / activeUnitsCount);
+  } else {
+    const totalMonthlyPayroll = (appData.employees || []).filter(e => e.status !== 'inactivo').reduce((s, e) => s + (parseFloat(e.salary) || 0), 0);
+    if (totalMonthlyPayroll > 0) {
+      costPayroll = Math.round((totalMonthlyPayroll / activeUnitsCount) * (cycleDays / 30));
+    }
+  }
+
+  // 8. Costo Total Acumulado (Sin compras de insumos/alimento, que ya van en alimentos y sanidad)
+  const totalCost = costFingerlings + costFeed + costHealth + costExpenses + costPayroll;
   const costPerKg = (kgCosechados > 0) ? (Math.round((totalCost / kgCosechados) * 10) / 10) : 0;
 
   return {
@@ -15073,6 +15100,8 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg) {
     species,
     initialFish,
     currentFish,
+    fishHarvested,
+    activeUnitsCount,
     feedKg: estimatedFeedKg,
     fingerlingUnitPrice: unitPrice,
     fingerlingPriceSource: priceSource,
@@ -15081,7 +15110,7 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg) {
     costHealth,
     costExpenses,
     costPayroll,
-    costPurchases,
+    costPurchases: 0,
     totalCost,
     costPerKg
   };
@@ -15345,34 +15374,57 @@ function onHarvestAvgWeightInput(weightVal) {
 }
 
 function autoRecalculateCycleCosts() {
-  const unitId = document.getElementById('harvest-unit-id').value;
-  const batchId = document.getElementById('harvest-batch-id').value;
-  const hDate = document.getElementById('harvest-date').value || new Date().toISOString().slice(0, 10);
-  const totalKg = parseFloat(document.getElementById('harvest-total-kg').value) || 0;
+  const unitId = document.getElementById('harvest-unit-id')?.value;
+  const batchId = document.getElementById('harvest-batch-id')?.value;
+  const hDate = document.getElementById('harvest-date')?.value || new Date().toISOString().slice(0, 10);
+  const totalKg = parseFloat(document.getElementById('harvest-total-kg')?.value) || 0;
+  const fishCount = parseInt(document.getElementById('harvest-fish-count')?.value, 10) || 0;
 
-  const calc = calculateHarvestCycleCosts(unitId, batchId, hDate, totalKg);
+  const calc = calculateHarvestCycleCosts(unitId, batchId, hDate, totalKg, fishCount);
 
   // Populate cost inputs
   const costFingerlingsInput = document.getElementById('harvest-cost-fingerlings');
   const costFeedInput = document.getElementById('harvest-cost-feed');
   const feedKgLabel = document.getElementById('harvest-feed-kg-label');
   const costHealthInput = document.getElementById('harvest-cost-health');
+  const medsCountLabel = document.getElementById('harvest-meds-count-label');
   const costExpensesInput = document.getElementById('harvest-cost-expenses');
+  const expensesActiveLabel = document.getElementById('harvest-expenses-active-label');
   const costPayrollInput = document.getElementById('harvest-cost-payroll');
+  const payrollActiveLabel = document.getElementById('harvest-payroll-active-label');
   const costPurchasesInput = document.getElementById('harvest-cost-purchases');
 
   if (costFingerlingsInput) costFingerlingsInput.value = formatCurrency(calc.costFingerlings);
   const fingerlingsSourceLabel = document.getElementById('harvest-cost-fingerlings-source');
   if (fingerlingsSourceLabel) {
-    const srcText = calc.fingerlingPriceSource ? ` (${calc.fingerlingPriceSource})` : '';
-    fingerlingsSourceLabel.innerText = `$ ${formatNumber(calc.fingerlingUnitPrice || 90, 0)}/pez${srcText}`;
+    if (calc.fishHarvested > 0) {
+      fingerlingsSourceLabel.innerText = `$ ${formatNumber(calc.fingerlingUnitPrice || 90, 0)}/pez × ${formatNumber(calc.fishHarvested, 0)} peces`;
+    } else {
+      fingerlingsSourceLabel.innerText = `$ ${formatNumber(calc.fingerlingUnitPrice || 90, 0)}/pez`;
+    }
   }
+
   if (costFeedInput) costFeedInput.value = formatCurrency(calc.costFeed);
-  if (feedKgLabel) feedKgLabel.innerText = `~${formatNumber(calc.feedKg, 0)} kg`;
+  if (feedKgLabel) {
+    feedKgLabel.innerText = calc.feedKg > 0 ? `${formatNumber(calc.feedKg, 1)} kg consumidos` : '0 kg (Sin raciones)';
+  }
+
   if (costHealthInput) costHealthInput.value = formatCurrency(calc.costHealth);
+  if (medsCountLabel) {
+    medsCountLabel.innerText = calc.costHealth > 0 ? 'Tratamientos registrados' : '0 tratamientos';
+  }
+
   if (costExpensesInput) costExpensesInput.value = formatCurrency(calc.costExpenses);
+  if (expensesActiveLabel) {
+    expensesActiveLabel.innerText = `Prorrateo / ${calc.activeUnitsCount} estanque${calc.activeUnitsCount > 1 ? 's activos' : ' activo'}`;
+  }
+
   if (costPayrollInput) costPayrollInput.value = formatCurrency(calc.costPayroll);
-  if (costPurchasesInput) costPurchasesInput.value = formatCurrency(calc.costPurchases);
+  if (payrollActiveLabel) {
+    payrollActiveLabel.innerText = `Prorrateo / ${calc.activeUnitsCount} estanque${calc.activeUnitsCount > 1 ? 's activos' : ' activo'}`;
+  }
+
+  if (costPurchasesInput) costPurchasesInput.value = formatCurrency(0);
 
   onHarvestMetricsOrCostChange();
 }
@@ -15382,10 +15434,10 @@ function onHarvestMetricsOrCostChange() {
   const guttedKgInput = document.getElementById('harvest-gutted-kg');
   const totalKg = totalKgInput ? (parseFloat(totalKgInput.value) || 0) : 0;
   const guttedKg = guttedKgInput ? (parseFloat(guttedKgInput.value) || totalKg) : totalKg;
-  const fishCount = parseInt(document.getElementById('harvest-fish-count').value, 10) || 0;
+  const fishCount = parseInt(document.getElementById('harvest-fish-count')?.value, 10) || 0;
 
   // Retrieve batch initial fish for survival calculation
-  const batchId = document.getElementById('harvest-batch-id').value;
+  const batchId = document.getElementById('harvest-batch-id')?.value;
   const batch = (appData.batches || []).find(b => b.id === batchId);
   const initialFish = (batch && batch.initialQuantity) ? batch.initialQuantity : (fishCount || 5000);
   const survivalPct = (initialFish > 0 && fishCount > 0) ? Math.min(100, Math.round(((fishCount / initialFish) * 100) * 10) / 10) : 0;
@@ -15395,15 +15447,38 @@ function onHarvestMetricsOrCostChange() {
     survivalBadge.innerText = fishCount > 0 ? `${survivalPct}%` : '-';
   }
 
+  // REGLA: Si el usuario ajusta las unidades de peces cosechados, actualizar dinámicamente el costo de alevinos
+  // (Peces cosechados * Costo unitario alevino) a menos que haya sobrescrito manualmente la casilla de alevinos
+  const costFingerlingsInput = document.getElementById('harvest-cost-fingerlings');
+  if (costFingerlingsInput && !costFingerlingsInput.dataset.manualOverride) {
+    const stockingDate = (batch && batch.stockingDate) ? batch.stockingDate : '';
+    const species = (batch && batch.species) ? batch.species : '';
+    const priceInfo = (typeof getAlevinoPurchaseUnitPriceInfo === 'function')
+      ? getAlevinoPurchaseUnitPriceInfo(species, stockingDate)
+      : { unitPrice: 90, source: 'Compra estándar' };
+    const unitPrice = (batch && batch.fingerlingUnitPrice) ? parseFloat(batch.fingerlingUnitPrice) : (priceInfo.unitPrice || 90);
+    const autoCostFingerlings = Math.round(fishCount * unitPrice);
+    costFingerlingsInput.value = formatCurrency(autoCostFingerlings);
+
+    const fingerlingsSourceLabel = document.getElementById('harvest-cost-fingerlings-source');
+    if (fingerlingsSourceLabel) {
+      if (fishCount > 0) {
+        fingerlingsSourceLabel.innerText = `$ ${formatNumber(unitPrice, 0)}/pez × ${formatNumber(fishCount, 0)} peces`;
+      } else {
+        fingerlingsSourceLabel.innerText = `$ ${formatNumber(unitPrice, 0)}/pez`;
+      }
+    }
+  }
+
   // Cost inputs en formato moneda
   const cFingerlings = parseCurrency(document.getElementById('harvest-cost-fingerlings')?.value) || 0;
   const cFeed = parseCurrency(document.getElementById('harvest-cost-feed')?.value) || 0;
   const cHealth = parseCurrency(document.getElementById('harvest-cost-health')?.value) || 0;
   const cExpenses = parseCurrency(document.getElementById('harvest-cost-expenses')?.value) || 0;
   const cPayroll = parseCurrency(document.getElementById('harvest-cost-payroll')?.value) || 0;
-  const cPurchases = parseCurrency(document.getElementById('harvest-cost-purchases')?.value) || 0;
+  const cPurchases = 0; // Compras excluida según solicitud del usuario
 
-  const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll + cPurchases;
+  const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll;
   
   // Como solicitó el usuario: el costo x kilo resultante debe ser sacado del total de kilos cosechados (incluyendo % desviscerado)
   const costPerKg = totalKg > 0 ? (totalCost / totalKg) : 0;
@@ -15487,8 +15562,8 @@ function saveHarvestRecord(event) {
   const cHealth = parseCurrency(document.getElementById('harvest-cost-health')?.value) || 0;
   const cExpenses = parseCurrency(document.getElementById('harvest-cost-expenses')?.value) || 0;
   const cPayroll = parseCurrency(document.getElementById('harvest-cost-payroll')?.value) || 0;
-  const cPurchases = parseCurrency(document.getElementById('harvest-cost-purchases')?.value) || 0;
-  const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll + cPurchases;
+  const cPurchases = 0; // Pastilla de compras excluida: costo absorbido en alimentación y sanidad
+  const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll;
   
   // Como solicitó el usuario: el costo por kilo resultante debe ser sacado del total de kilos cosechados
   const costPerKg = totalKg > 0 ? (Math.round((totalCost / totalKg) * 10) / 10) : 0;
