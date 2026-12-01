@@ -346,30 +346,113 @@ button, input, optgroup, select, textarea {
   font-weight: 600;
 }
 
+/* Dedicated isolated print stage (hidden on screen, shown exclusively when printing documents/modals) */
+#dc-print-root {
+  display: none;
+}
+
 /* Print Styles */
 @media print {
-  body {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+
+  html, body {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
     background-color: #ffffff !important;
-    color: #000000 !important;
-    font-size: 11pt !important;
+    color: #0f172a !important;
+    font-size: 10.5pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
-  #sidebar, #top-bar, .no-print, button, .action-buttons, .modal-backdrop {
-    display: none !important;
-  }
+
+  /* Release viewport height/scroll locks so multipage reports print completely without clipping */
+  body > div:not(.modal-backdrop):not(#login-screen):not(#sidebar-backdrop):not(#dc-print-root),
   #main-content {
-    margin-left: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+    margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
   }
+
+  #login-screen,
+  #sidebar,
+  #sidebar-backdrop,
+  #top-bar,
+  .no-print,
+  button,
+  .action-buttons,
+  .modal-backdrop,
+  .grecaptcha-badge {
+    display: none !important;
+  }
+
+  /* Isolated document printing mode: hide everything on the page except #dc-print-root */
+  body.printing-custom-doc > *:not(#dc-print-root),
+  body.printing-custom-doc #login-screen,
+  body.printing-custom-doc #sidebar,
+  body.printing-custom-doc #sidebar-backdrop,
+  body.printing-custom-doc #top-bar,
+  body.printing-custom-doc #main-content,
+  body.printing-custom-doc .modal-backdrop {
+    display: none !important;
+  }
+
+  body.printing-custom-doc #dc-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-custom-doc #dc-print-root * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Prevent clipping inside scrollable wrappers or cards when printing */
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
   .print-only {
     display: block !important;
   }
-  .print-break-inside {
-    break-inside: avoid;
+
+  .print-break-inside,
+  .break-inside-avoid,
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
-  .card, .shadow-sm, .shadow-md, .shadow-lg {
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  .card, .shadow-sm, .shadow-md, .shadow-lg, .shadow-2xl {
     box-shadow: none !important;
-    border: 1px solid #e2e8f0 !important;
   }
 }
 

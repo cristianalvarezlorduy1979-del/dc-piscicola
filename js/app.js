@@ -6626,8 +6626,221 @@ function openTraceabilityCertificate(batchId) {
   openModal('modal-traceability-certificate');
 }
 
+// ----------------------------------------------------
+// MOTOR UNIFICADO DE IMPRESIÓN / PDF (AISLADO Y MULTIPÁGINA)
+// ----------------------------------------------------
+let _dcOriginalDocTitle = null;
+let _dcIsCustomPrinting = false;
+
+function cleanupPrintStage() {
+  document.body.classList.remove('printing-custom-doc');
+  const printRoot = document.getElementById('dc-print-root');
+  if (printRoot) {
+    printRoot.innerHTML = '';
+  }
+  if (_dcOriginalDocTitle !== null) {
+    document.title = _dcOriginalDocTitle;
+    _dcOriginalDocTitle = null;
+  }
+  _dcIsCustomPrinting = false;
+}
+
+function mountPrintStage(innerHtml, docTitle) {
+  let printRoot = document.getElementById('dc-print-root');
+  if (!printRoot) {
+    printRoot = document.createElement('div');
+    printRoot.id = 'dc-print-root';
+    document.body.appendChild(printRoot);
+  }
+  printRoot.innerHTML = innerHtml;
+  document.body.classList.add('printing-custom-doc');
+
+  if (docTitle) {
+    if (_dcOriginalDocTitle === null) {
+      _dcOriginalDocTitle = document.title;
+    }
+    document.title = docTitle;
+  }
+}
+
+function printHtmlDocument(innerHtml, docTitle) {
+  if (!innerHtml) {
+    showNotification('No hay contenido disponible para imprimir.', 'warning');
+    return;
+  }
+  _dcIsCustomPrinting = true;
+  mountPrintStage(innerHtml, docTitle);
+
+  const onAfterPrint = () => {
+    cleanupPrintStage();
+    window.removeEventListener('afterprint', onAfterPrint);
+  };
+  window.addEventListener('afterprint', onAfterPrint);
+
+  // Dar un instante para que el DOM actualice el escenario de impresión antes de abrir el diálogo
+  setTimeout(() => {
+    window.print();
+  }, 80);
+}
+
+function buildTraceabilityPrintHtml() {
+  const sheet = document.getElementById('printable-certificate-sheet') || document.getElementById('traceability-certificate-content');
+  if (!sheet) return null;
+  const clone = sheet.cloneNode(true);
+  clone.classList.remove('shadow-sm', 'rounded-2xl');
+  clone.classList.add('border-none', 'p-2');
+  return clone.outerHTML;
+}
+
 function printTraceabilityCertificate() {
-  window.print();
+  const html = buildTraceabilityPrintHtml();
+  if (!html) {
+    showNotification('No se encontró el certificado de trazabilidad para imprimir.', 'error');
+    return;
+  }
+  const titleEl = document.getElementById('traceability-modal-title');
+  const rawTitle = titleEl ? titleEl.innerText.replace(/[^\w\-\sÁÉÍÓÚÑáéíóúñ]/g, '').trim() : 'Certificado_Trazabilidad';
+  printHtmlDocument(html, rawTitle);
+}
+
+function buildHarvestDetailPrintHtml() {
+  const bodyEl = document.getElementById('harvest-detail-body');
+  if (!bodyEl || !bodyEl.innerHTML.trim()) return null;
+  const codeText = document.getElementById('harvest-detail-code')?.innerText || 'Acta de Liquidación de Cosecha';
+  const subText = document.getElementById('harvest-detail-sub')?.innerText || '';
+  const farm = appData.farmInfo || {};
+  const farmName = farm.name || 'DC Piscícola';
+  const farmNit = farm.nit || '';
+  const farmLocation = farm.location || 'Colombia';
+
+  return `
+    <div class="bg-white text-slate-800 space-y-5 text-xs">
+      <div class="border-b-2 border-slate-900 pb-4 flex items-start justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700 block">ACTA OFICIAL DE LIQUIDACIÓN DE COSECHA</span>
+          <h2 class="text-xl font-black text-slate-900 tracking-tight">${escapeHtml(farmName)}</h2>
+          <p class="text-xs text-slate-500 font-medium">${farmNit ? `NIT: ${escapeHtml(farmNit)} • ` : ''}${escapeHtml(farmLocation)}</p>
+        </div>
+        <div class="text-right">
+          <div class="px-3 py-1 bg-slate-900 text-white rounded-lg font-black text-xs tracking-wider inline-block">${escapeHtml(codeText)}</div>
+          ${subText ? `<p class="text-[10px] text-slate-600 font-semibold mt-1">${escapeHtml(subText)}</p>` : ''}
+          <span class="text-[10px] text-slate-400 block mt-0.5">Emisión: ${new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' })}</span>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        ${bodyEl.innerHTML}
+      </div>
+
+      <div class="pt-8 mt-6 border-t border-slate-200 grid grid-cols-2 gap-8 text-center text-xs break-inside-avoid">
+        <div class="border-t border-slate-400 pt-2">
+          <span class="font-bold text-slate-800 block">Administrador / Responsable de Cosecha</span>
+          <span class="text-[10px] text-slate-500 block">${escapeHtml(farmName)}</span>
+        </div>
+        <div class="border-t border-slate-400 pt-2">
+          <span class="font-bold text-slate-800 block">Vo. Bo. Revisión Financiera</span>
+          <span class="text-[10px] text-slate-500 block">Liquidación de Costos del Ciclo</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function printHarvestDetail() {
+  const html = buildHarvestDetailPrintHtml();
+  if (!html) {
+    showNotification('No se encontró el acta de cosecha para imprimir.', 'error');
+    return;
+  }
+  const codeText = document.getElementById('harvest-detail-code')?.innerText || 'Acta_Liquidacion_Cosecha';
+  const safeTitle = codeText.replace(/[^\w\-\sÁÉÍÓÚÑáéíóúñ]/g, '').trim();
+  printHtmlDocument(html, safeTitle);
+}
+
+function buildSaleDetailPrintHtml() {
+  const bodyEl = document.getElementById('sale-detail-body');
+  if (!bodyEl || !bodyEl.innerHTML.trim()) return null;
+  const farmName = (appData.farmInfo && appData.farmInfo.name) ? appData.farmInfo.name : 'DC Piscícola';
+
+  return `
+    <div class="bg-white text-slate-800 space-y-5 text-xs max-w-2xl mx-auto">
+      ${bodyEl.innerHTML}
+      <div class="pt-8 mt-6 grid grid-cols-2 gap-8 text-center text-xs break-inside-avoid">
+        <div class="border-t border-slate-400 pt-2">
+          <span class="font-bold text-slate-800 block">Entregado por (${escapeHtml(farmName)})</span>
+          <span class="text-[10px] text-slate-500 block">Despacho y Facturación</span>
+        </div>
+        <div class="border-t border-slate-400 pt-2">
+          <span class="font-bold text-slate-800 block">Recibido a Satisfacción (Cliente)</span>
+          <span class="text-[10px] text-slate-500 block">Nombre, C.C. / NIT y Firma</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function printSaleDetail() {
+  const html = buildSaleDetailPrintHtml();
+  if (!html) {
+    showNotification('No se encontró la remisión de venta para imprimir.', 'error');
+    return;
+  }
+  const titleText = document.getElementById('sale-detail-title')?.innerText || 'Remision_Venta';
+  const safeTitle = titleText.replace(/[^\w\-\sÁÉÍÓÚÑáéíóúñ]/g, '').trim();
+  printHtmlDocument(html, safeTitle);
+}
+
+function printExecutiveReport() {
+  const reportEl = document.getElementById('printable-monthly-report');
+  if (!reportEl) {
+    window.print();
+    return;
+  }
+  const clone = reportEl.cloneNode(true);
+  // Eliminar bloques solo-pantalla dentro del clon
+  clone.querySelectorAll('.no-print').forEach(el => el.remove());
+  // Asegurar que todos los paneles de desglose mensual se muestren en la impresión
+  clone.querySelectorAll('[data-report-tab-panel]').forEach(panel => {
+    panel.classList.remove('hidden');
+    panel.classList.add('block');
+  });
+  clone.classList.remove('p-8', 'rounded-2xl', 'border', 'shadow-sm');
+  clone.classList.add('p-0', 'border-none');
+
+  const monthLabel = typeof selectedMonthReport !== 'undefined' ? selectedMonthReport : 'Mensual';
+  printHtmlDocument(clone.outerHTML, `Reporte_Ejecutivo_${monthLabel}`);
+}
+
+// Interceptar Ctrl+P del navegador cuando exista un modal imprimible abierto
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('beforeprint', () => {
+    if (_dcIsCustomPrinting) return;
+    const isModalOpen = (id) => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('hidden');
+    };
+    if (isModalOpen('modal-traceability-certificate')) {
+      const html = buildTraceabilityPrintHtml();
+      if (html) mountPrintStage(html, document.getElementById('traceability-modal-title')?.innerText || 'Certificado_Trazabilidad');
+    } else if (isModalOpen('modal-harvest-detail')) {
+      const html = buildHarvestDetailPrintHtml();
+      if (html) mountPrintStage(html, document.getElementById('harvest-detail-code')?.innerText || 'Acta_Liquidacion_Cosecha');
+    } else if (isModalOpen('modal-sale-detail')) {
+      const html = buildSaleDetailPrintHtml();
+      if (html) mountPrintStage(html, document.getElementById('sale-detail-title')?.innerText || 'Remision_Venta');
+    } else if (isModalOpen('modal-view-payroll-payment')) {
+      const payId = document.getElementById('view-pay-badge')?.innerText?.trim();
+      if (payId && typeof buildPayrollReceiptPrintHtml === 'function') {
+        const html = buildPayrollReceiptPrintHtml(payId);
+        if (html) mountPrintStage(html, `Comprobante_Nomina_${payId}`);
+      }
+    }
+  });
+  window.addEventListener('afterprint', () => {
+    if (document.body && document.body.classList.contains('printing-custom-doc')) {
+      cleanupPrintStage();
+    }
+  });
 }
 
 // ----------------------------------------------------
@@ -11481,12 +11694,10 @@ function openViewPayrollPaymentModal(payId) {
   openModal('modal-view-payroll-payment');
 }
 
-function printPayrollPaymentReceipt(payId) {
+function buildPayrollReceiptPrintHtml(payId) {
   const p = (appData.payrollPayments || []).find(item => item.id === payId);
-  if (!p) {
-    showNotification('No se encontró el comprobante para imprimir.', 'error');
-    return;
-  }
+  if (!p) return null;
+
   const emp = (appData.employees || []).find(e => e.id === p.employeeId);
   const empName = emp ? emp.name : (p.employeeName || 'Empleado Piscícola');
   const empRole = emp ? emp.role : (p.role || 'Operario de Campo');
@@ -11499,146 +11710,120 @@ function printPayrollPaymentReceipt(payId) {
   const dedVal = parseFloat(p.deductions) || 0;
   const netVal = parseFloat(p.netPaid) || (baseVal + bonVal - dedVal);
 
-  const printWindow = window.open('', '_blank', 'width=800,height=750');
-  if (!printWindow) {
-    window.print();
-    return;
-  }
+  const company = appData.farmInfo || appData.company || { name: 'DC PISCÍCOLA', nit: '900.123.456-7', location: 'Granja Piscícola Integral' };
 
-  const company = appData.company || { name: 'DC PISCÍCOLA PRO', nit: '900.123.456-7', location: 'Granja Piscícola Integral' };
-
-  printWindow.document.write(`
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Comprobante de Nómina - ${escapeHtml(p.id)}</title>
-      <style>
-        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 30px; color: #1e293b; background: #fff; line-height: 1.4; }
-        .voucher-card { max-width: 680px; margin: 0 auto; border: 2px solid #0f766e; border-radius: 14px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
-        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 16px; }
-        .company-name { font-size: 20px; font-weight: 800; color: #047857; margin: 0; }
-        .company-sub { font-size: 11px; color: #64748b; margin: 2px 0 0; }
-        .receipt-badge { background: #ecfdf5; border: 1.5px solid #059669; color: #065f46; padding: 6px 12px; border-radius: 8px; text-align: right; }
-        .receipt-badge h2 { margin: 0; font-size: 14px; font-weight: 800; }
-        .receipt-badge p { margin: 0; font-size: 11px; font-weight: 600; }
-        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; background: #f8fafc; padding: 12px; border-radius: 8px; font-size: 12px; }
-        .info-item strong { display: block; font-size: 10px; text-transform: uppercase; color: #64748b; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 12px; }
-        th { background: #f1f5f9; text-align: left; padding: 8px 10px; font-size: 11px; text-transform: uppercase; color: #475569; border-bottom: 1px solid #cbd5e1; }
-        td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
-        .text-right { text-align: right; }
-        .total-box { background: #064e3b; color: white; padding: 12px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
-        .total-box .title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
-        .total-box .amount { font-size: 22px; font-weight: 900; color: #34d399; }
-        .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; }
-        .sig-box { text-align: center; border-top: 1px solid #94a3b8; padding-top: 6px; font-size: 11px; font-weight: 700; color: #334155; }
-        .sig-sub { font-size: 10px; color: #64748b; font-weight: normal; margin-top: 2px; }
-        @media print {
-          body { margin: 0; }
-          .voucher-card { border: none; padding: 0; box-shadow: none; }
-        }
-      </style>
-    </head>
-    <body>
-      <div class="voucher-card">
-        <div class="header">
-          <div>
-            <h1 class="company-name">${escapeHtml(company.name || 'DC PISCÍCOLA PRO')}</h1>
-            <p class="company-sub">SISTEMA INTEGRAL ACUÍCOLA • NIT: ${escapeHtml(company.nit || '900.123.456-7')}</p>
-            <p class="company-sub">${escapeHtml(company.location || 'Granja Piscícola')}</p>
-          </div>
-          <div class="receipt-badge">
-            <h2>COMPROBANTE DE NÓMINA</h2>
-            <p>${escapeHtml(p.id)}</p>
-          </div>
+  return `
+    <div class="bg-white text-slate-800 max-w-2xl mx-auto p-4 space-y-5 text-xs border border-emerald-700/30 rounded-2xl">
+      <!-- Header -->
+      <div class="flex items-start justify-between border-b-2 border-slate-200 pb-4 gap-4">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700 block">SISTEMA INTEGRAL ACUÍCOLA</span>
+          <h1 class="text-xl font-black text-slate-900 tracking-tight">${escapeHtml(company.name || 'DC PISCÍCOLA')}</h1>
+          <p class="text-[11px] text-slate-500 font-medium">${company.nit ? `NIT: ${escapeHtml(company.nit)} • ` : ''}${escapeHtml(company.location || 'Granja Piscícola')}</p>
         </div>
-
-        <div class="info-grid">
-          <div class="info-item">
-            <strong>Empleado:</strong>
-            <span>${escapeHtml(empName)}</span>
-          </div>
-          <div class="info-item">
-            <strong>Cargo / Rol:</strong>
-            <span>${escapeHtml(empRole)}</span>
-          </div>
-          <div class="info-item">
-            <strong>C.C. / Documento:</strong>
-            <span>${escapeHtml(empDoc)}</span>
-          </div>
-          <div class="info-item">
-            <strong>Teléfono:</strong>
-            <span>${escapeHtml(empPhone)}</span>
-          </div>
-          <div class="info-item">
-            <strong>Fecha de Pago:</strong>
-            <span>${formatDate(p.date)}</span>
-          </div>
-          <div class="info-item">
-            <strong>Periodo Liquidado:</strong>
-            <span>${escapeHtml(p.period || '-')}</span>
-          </div>
-          <div class="info-item">
-            <strong>Forma de Pago:</strong>
-            <span>${escapeHtml(p.paymentMethod || 'Efectivo')}</span>
-          </div>
-          <div class="info-item">
-            <strong>Cuenta / Soporte:</strong>
-            <span>${escapeHtml(empBank)}</span>
-          </div>
+        <div class="bg-emerald-50 border border-emerald-600/50 text-emerald-900 px-3.5 py-2 rounded-xl text-right">
+          <div class="text-xs font-black tracking-wide uppercase">Comprobante de Nómina</div>
+          <div class="text-[11px] font-mono font-bold text-emerald-700 mt-0.5">${escapeHtml(p.id)}</div>
         </div>
+      </div>
 
-        <table>
-          <thead>
+      <!-- Employee & Payment Metadata -->
+      <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Empleado</span>
+          <strong class="text-slate-900 font-extrabold text-sm">${escapeHtml(empName)}</strong>
+        </div>
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Cargo / Rol</span>
+          <strong class="text-slate-800 font-bold">${escapeHtml(empRole)}</strong>
+        </div>
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">C.C. / Documento</span>
+          <span class="font-semibold text-slate-800">${escapeHtml(empDoc)}</span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Teléfono</span>
+          <span class="font-semibold text-slate-800">${escapeHtml(empPhone)}</span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Fecha de Pago</span>
+          <span class="font-semibold text-slate-800">${formatDate(p.date)}</span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Periodo Liquidado</span>
+          <span class="font-semibold text-slate-800">${escapeHtml(p.period || '-')}</span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Forma de Pago</span>
+          <span class="font-semibold text-slate-800">${escapeHtml(p.paymentMethod || 'Efectivo')}</span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-bold uppercase text-slate-400">Cuenta / Soporte</span>
+          <span class="font-semibold text-slate-800">${escapeHtml(empBank)}</span>
+        </div>
+      </div>
+
+      <!-- Breakdown Table -->
+      <div class="border border-slate-200 rounded-xl overflow-hidden">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-100 text-slate-600 font-bold uppercase text-[10px] border-b border-slate-200">
             <tr>
-              <th>Concepto de Liquidación</th>
-              <th class="text-right">Devengado (+)</th>
-              <th class="text-right">Deducción (-)</th>
+              <th class="p-2.5">Concepto de Liquidación</th>
+              <th class="p-2.5 text-right">Devengado (+)</th>
+              <th class="p-2.5 text-right">Deducción (-)</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody class="divide-y divide-slate-200">
             <tr>
-              <td>Salario Básico Asignado (${escapeHtml(p.period || 'Periodo')})</td>
-              <td class="text-right" style="font-weight: 700;">${formatCurrency(baseVal)}</td>
-              <td class="text-right">-</td>
+              <td class="p-2.5 font-semibold text-slate-800">Salario Básico Asignado (${escapeHtml(p.period || 'Periodo')})</td>
+              <td class="p-2.5 text-right font-bold text-slate-900">${formatCurrency(baseVal)}</td>
+              <td class="p-2.5 text-right text-slate-400">-</td>
             </tr>
             <tr>
-              <td>Bonificaciones, Auxilios o Extras</td>
-              <td class="text-right" style="color: #059669; font-weight: 700;">+${formatCurrency(bonVal)}</td>
-              <td class="text-right">-</td>
+              <td class="p-2.5 font-semibold text-slate-800">Bonificaciones, Auxilios o Extras</td>
+              <td class="p-2.5 text-right font-bold text-emerald-700">+${formatCurrency(bonVal)}</td>
+              <td class="p-2.5 text-right text-slate-400">-</td>
             </tr>
             <tr>
-              <td>Deducciones, Préstamos o Retenciones</td>
-              <td class="text-right">-</td>
-              <td class="text-right" style="color: #e11d48; font-weight: 700;">-${formatCurrency(dedVal)}</td>
+              <td class="p-2.5 font-semibold text-slate-800">Deducciones, Préstamos o Retenciones</td>
+              <td class="p-2.5 text-right text-slate-400">-</td>
+              <td class="p-2.5 text-right font-bold text-rose-600">-${formatCurrency(dedVal)}</td>
             </tr>
           </tbody>
         </table>
+      </div>
 
-        <div class="total-box">
-          <div class="title">Neto Total Pagado al Empleado</div>
-          <div class="amount">${formatCurrency(netVal)}</div>
+      <!-- Net Total Box -->
+      <div class="bg-slate-900 text-white p-4 rounded-xl flex items-center justify-between">
+        <div>
+          <span class="text-[10px] uppercase tracking-wider font-bold text-slate-300 block">Neto Total Pagado al Empleado</span>
+          <span class="text-[11px] text-emerald-300 font-medium">Liquidación cancelada a satisfacción</span>
         </div>
+        <div class="text-2xl font-black text-emerald-400">${formatCurrency(netVal)}</div>
+      </div>
 
-        <div class="signatures">
-          <div class="sig-box">
-            Firma del Empleado
-            <div class="sig-sub">C.C. ${escapeHtml(empDoc)} - ${escapeHtml(empName)}</div>
-          </div>
-          <div class="sig-box">
-            Responsable de Nómina / Pagador
-            <div class="sig-sub">DC Piscícola • Aprobado y Pagado</div>
-          </div>
+      <!-- Signatures -->
+      <div class="grid grid-cols-2 gap-10 pt-10 text-center text-xs break-inside-avoid">
+        <div class="border-t border-slate-400 pt-2">
+          <strong class="block text-slate-800">Firma del Empleado</strong>
+          <span class="text-[10px] text-slate-500 block">C.C. ${escapeHtml(empDoc)} - ${escapeHtml(empName)}</span>
+        </div>
+        <div class="border-t border-slate-400 pt-2">
+          <strong class="block text-slate-800">Responsable de Nómina / Pagador</strong>
+          <span class="text-[10px] text-slate-500 block">${escapeHtml(company.name || 'DC Piscícola')} • Aprobado y Pagado</span>
         </div>
       </div>
-      <script>
-        window.onload = function() { window.print(); };
-      </script>
-    </body>
-    </html>
-  `);
-  printWindow.document.close();
+    </div>
+  `;
+}
+
+function printPayrollPaymentReceipt(payId) {
+  const html = buildPayrollReceiptPrintHtml(payId);
+  if (!html) {
+    showNotification('No se encontró el comprobante para imprimir.', 'error');
+    return;
+  }
+  printHtmlDocument(html, `Comprobante_Nomina_${payId}`);
 }
 
 function openEditPayrollPaymentModal(payId) {
@@ -12220,7 +12405,7 @@ function renderReportes() {
             <label class="text-xs font-bold text-slate-500">Periodo:</label>
             <input type="month" value="${selectedMonthReport}" onchange="changeReportMonth(this.value)" class="text-xs font-semibold text-slate-800 focus:outline-hidden">
           </div>
-          <button onclick="window.print()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-semibold shadow-md flex items-center gap-2 transition">
+          <button onclick="printExecutiveReport()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-semibold shadow-md flex items-center gap-2 transition cursor-pointer">
             <i class="fa-solid fa-print"></i> Imprimir Reporte
           </button>
           <button onclick="PiscicolaStorage.exportJSON()" class="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition" title="Descargar Copia de Seguridad JSON">
@@ -12230,7 +12415,7 @@ function renderReportes() {
       </div>
 
       <!-- Printable Report Layout -->
-      <div class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm print:p-0 print:border-none space-y-6">
+      <div id="printable-monthly-report" class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm print:p-0 print:border-none space-y-6">
         <!-- Print Header (Visible in print too) -->
         <div class="border-b border-slate-200 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -15762,6 +15947,7 @@ function openHarvestDetailModal(harvestId) {
                 <td class="p-2.5 text-center font-bold text-slate-600">${pct(costs.healthCost)}%</td>
                 <td class="p-2.5 text-right font-black text-emerald-800 bg-emerald-50/30">${perKgShare(costs.healthCost)} / kg</td>
               </tr>
+              ${(costs.otherPurchases || 0) > 0 ? `
               <tr>
                 <td class="p-2.5 font-bold text-slate-800 flex items-center gap-2">
                   <span class="w-2 h-2 rounded-full bg-teal-500"></span> Compras e Insumos Específicos
@@ -15770,6 +15956,7 @@ function openHarvestDetailModal(harvestId) {
                 <td class="p-2.5 text-center font-bold text-slate-600">${pct(costs.otherPurchases)}%</td>
                 <td class="p-2.5 text-right font-black text-emerald-800 bg-emerald-50/30">${perKgShare(costs.otherPurchases)} / kg</td>
               </tr>
+              ` : ''}
               <tr class="bg-slate-900 text-white font-black">
                 <td class="p-3 text-emerald-400 uppercase tracking-wider">TOTAL COSTO DE PRODUCCIÓN</td>
                 <td class="p-3 text-right text-amber-400 font-extrabold text-sm">${formatCurrency(totalCost)}</td>
@@ -20488,6 +20675,11 @@ if (typeof window !== 'undefined') {
   // Reportes y Costos
   window.switchReportCostSubTab = switchReportCostSubTab;
   window.changeReportMonth = changeReportMonth;
+  window.printHtmlDocument = printHtmlDocument;
+  window.printHarvestDetail = printHarvestDetail;
+  window.printSaleDetail = printSaleDetail;
+  window.printExecutiveReport = printExecutiveReport;
+  window.buildPayrollReceiptPrintHtml = buildPayrollReceiptPrintHtml;
 
   // Login & Auth Helpers
   window.togglePasswordVisibility = togglePasswordVisibility;
