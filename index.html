@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS: Local high-reliability bundle with CDN fallback -->
-  <script src="js/tailwind.js?v=1.0.16"></script>
+  <script src="js/tailwind.js?v=1.0.17"></script>
   <script>
     if (typeof tailwind === 'undefined') {
       document.write('<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>');
@@ -66,7 +66,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
 
   <!-- Custom styles -->
-  <link rel="stylesheet" href="css/styles.css?v=1.0.16">
+  <link rel="stylesheet" href="css/styles.css?v=1.0.17">
   <!-- Google reCAPTCHA v3 (Invisible) -->
   <script src="https://www.google.com/recaptcha/api.js?render=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"></script>
   <style>
@@ -3490,31 +3490,37 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div class="col-span-2 sm:col-span-1">
-            <label class="block font-bold text-slate-700 mb-1">Cliente / Comprador *</label>
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block font-bold text-slate-700">Cliente / Comprador *</label>
+              <button type="button" onclick="openCreateClientFromSale('new-sale')" class="text-[11px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2.5 py-0.5 rounded-lg transition cursor-pointer flex items-center gap-1">
+                <i class="fa-solid fa-user-plus text-[10px]"></i> + Crear Cliente
+              </button>
+            </div>
             <select id="sale-client-select" onchange="onSaleClientSelectChange(this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold" required></select>
           </div>
-          <div class="col-span-2 sm:col-span-1" id="sale-custom-client-box" style="display:none;">
+          <div id="sale-custom-client-box" style="display:none;">
             <label class="block font-bold text-amber-700 mb-1">Nombre del Nuevo Cliente *</label>
             <input type="text" id="sale-custom-client-name" class="w-full p-2.5 bg-amber-50/60 border border-amber-300 rounded-xl font-bold text-slate-800" placeholder="Nombre o Razón Social">
           </div>
         </div>
 
-        <div class="bg-sky-50/60 p-3.5 rounded-2xl border border-sky-200/80 space-y-3">
+        <div class="bg-sky-50/60 p-3.5 rounded-2xl border border-sky-200/80 space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-sky-950 flex items-center gap-1.5">
               <i class="fa-solid fa-basket-shopping text-sky-600"></i> Origen de la Venta (Vincular Cosecha)
             </span>
-            <span class="text-[10px] text-sky-700 bg-sky-100 px-2 py-0.5 rounded-md font-semibold">Trazabilidad</span>
+            <span class="text-[10px] text-sky-700 bg-sky-100 px-2 py-0.5 rounded-md font-semibold">Descuento Automático</span>
           </div>
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Seleccionar Cosecha de Origen (Opcional)</label>
             <select id="sale-harvest-id" onchange="onSaleHarvestSelectChange(this.value)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl font-bold text-slate-800"></select>
           </div>
-          <div id="sale-harvest-info-badge" class="hidden text-[11px] p-2 bg-white rounded-lg border border-sky-100 text-sky-800 flex items-center justify-between">
+          <div id="sale-harvest-info-badge" class="hidden text-[11px] p-2 bg-white rounded-lg border border-sky-100 text-sky-800 flex flex-wrap items-center justify-between gap-2">
             <!-- Dynamically updated -->
           </div>
+          <div id="sale-harvest-qty-warning" class="hidden"></div>
         </div>
 
         <div>
@@ -3569,13 +3575,14 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Forma de Pago</label>
-            <select id="sale-payment-method" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+            <select id="sale-payment-method" onchange="onSalePaymentMethodChange()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
               <option value="contado">Contado / Efectivo</option>
               <option value="transferencia">Transferencia Bancaria (Bancolombia, Nequi, Daviplata)</option>
-              <option value="credito">Crédito Comercial (Plazo acordado)</option>
+              <option value="credito">Crédito Comercial (100% Por Cobrar)</option>
+              <option value="mixto">Pago Mixto (Efectivo + Transferencia + Crédito)</option>
               <option value="anticipado">Pago Anticipado</option>
             </select>
           </div>
@@ -3583,8 +3590,46 @@
             <label class="block font-bold text-slate-700 mb-1">Estado del Pago</label>
             <select id="sale-payment-status" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold">
               <option value="pagado">Pagado / Cobrado</option>
+              <option value="parcial">Abono Parcial (Con Saldo a Crédito)</option>
               <option value="pendiente">Pendiente por Cobrar</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Desglose Pago Mixto -->
+        <div id="sale-mixed-payment-box" class="hidden bg-indigo-50/70 p-4 rounded-2xl border border-indigo-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+              <i class="fa-solid fa-money-bill-transfer text-indigo-600"></i> Distribución de Pago Mixto ($ COP)
+            </span>
+            <span class="text-[10px] text-indigo-700 font-semibold">La suma debe cuadrar con el Total Venta</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">Efectivo ($)</label>
+                <button type="button" onclick="fillSaleMixedRemaining('cash')" class="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer">Restante</button>
+              </div>
+              <input type="text" id="sale-mix-cash" value="$ 0" oninput="formatCurrencyInput(this, updateSaleMixedPaymentPreview)" class="w-full p-2.5 bg-white border border-indigo-200 rounded-xl font-bold text-slate-900 text-sm" placeholder="$ 0">
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">Transferencia ($)</label>
+                <button type="button" onclick="fillSaleMixedRemaining('transfer')" class="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer">Restante</button>
+              </div>
+              <input type="text" id="sale-mix-transfer" value="$ 0" oninput="formatCurrencyInput(this, updateSaleMixedPaymentPreview)" class="w-full p-2.5 bg-white border border-indigo-200 rounded-xl font-bold text-sky-900 text-sm" placeholder="$ 0">
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-amber-800">Crédito / Por Cobrar ($)</label>
+                <button type="button" onclick="fillSaleMixedRemaining('credit')" class="text-[10px] font-bold text-amber-700 hover:underline cursor-pointer">Restante</button>
+              </div>
+              <input type="text" id="sale-mix-credit" value="$ 0" oninput="formatCurrencyInput(this, updateSaleMixedPaymentPreview)" class="w-full p-2.5 bg-amber-50/70 border border-amber-300 rounded-xl font-black text-amber-900 text-sm" placeholder="$ 0">
+            </div>
+          </div>
+          <div id="sale-mix-summary" class="p-2.5 rounded-xl border text-[11px] font-bold flex items-center justify-between bg-white border-slate-200 text-slate-600">
+            <span>Distribuya el valor total entre los medios de pago</span>
+            <span>$ 0</span>
           </div>
         </div>
 
@@ -3637,8 +3682,14 @@
         </div>
 
         <div>
-          <label class="block font-bold text-slate-700 mb-1">Cliente / Comprador *</label>
-          <input type="text" id="edit-sale-client-name" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Nombre del cliente" required>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block font-bold text-slate-700">Cliente / Comprador *</label>
+            <button type="button" onclick="openCreateClientFromSale('edit-sale')" class="text-[11px] font-bold text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-lg transition cursor-pointer">
+              + Crear Cliente
+            </button>
+          </div>
+          <input type="text" id="edit-sale-client-name" list="edit-sale-clients-datalist" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Nombre del cliente" required>
+          <datalist id="edit-sale-clients-datalist"></datalist>
         </div>
 
         <div class="bg-sky-50/60 p-3.5 rounded-2xl border border-sky-200/80 space-y-2">
@@ -3688,13 +3739,14 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Forma de Pago</label>
-            <select id="edit-sale-payment-method" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+            <select id="edit-sale-payment-method" onchange="onEditSalePaymentMethodChange()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
               <option value="contado">Contado / Efectivo</option>
               <option value="transferencia">Transferencia Bancaria</option>
-              <option value="credito">Crédito Comercial</option>
+              <option value="credito">Crédito Comercial (Por Cobrar)</option>
+              <option value="mixto">Pago Mixto (Efectivo + Transferencia + Crédito)</option>
               <option value="anticipado">Pago Anticipado</option>
             </select>
           </div>
@@ -3702,8 +3754,45 @@
             <label class="block font-bold text-slate-700 mb-1">Estado del Pago</label>
             <select id="edit-sale-payment-status" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold">
               <option value="pagado">Pagado / Cobrado</option>
+              <option value="parcial">Abono Parcial (Con Saldo a Crédito)</option>
               <option value="pendiente">Pendiente por Cobrar</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Desglose Pago Mixto (Edición) -->
+        <div id="edit-sale-mixed-payment-box" class="hidden bg-amber-50/70 p-4 rounded-2xl border border-amber-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
+              <i class="fa-solid fa-money-bill-transfer text-amber-600"></i> Distribución Pago Mixto ($ COP)
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">Efectivo ($)</label>
+                <button type="button" onclick="fillEditSaleMixedRemaining('cash')" class="text-[10px] font-bold text-amber-700 hover:underline cursor-pointer">Restante</button>
+              </div>
+              <input type="text" id="edit-sale-mix-cash" value="$ 0" oninput="formatCurrencyInput(this, updateEditSaleMixedPaymentPreview)" class="w-full p-2 bg-white border border-amber-200 rounded-xl font-bold text-slate-900 text-xs">
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">Transferencia ($)</label>
+                <button type="button" onclick="fillEditSaleMixedRemaining('transfer')" class="text-[10px] font-bold text-amber-700 hover:underline cursor-pointer">Restante</button>
+              </div>
+              <input type="text" id="edit-sale-mix-transfer" value="$ 0" oninput="formatCurrencyInput(this, updateEditSaleMixedPaymentPreview)" class="w-full p-2 bg-white border border-amber-200 rounded-xl font-bold text-sky-900 text-xs">
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-amber-800">Crédito ($)</label>
+                <button type="button" onclick="fillEditSaleMixedRemaining('credit')" class="text-[10px] font-bold text-amber-700 hover:underline cursor-pointer">Restante</button>
+              </div>
+              <input type="text" id="edit-sale-mix-credit" value="$ 0" oninput="formatCurrencyInput(this, updateEditSaleMixedPaymentPreview)" class="w-full p-2 bg-white border border-amber-300 rounded-xl font-black text-amber-900 text-xs">
+            </div>
+          </div>
+          <div id="edit-sale-mix-summary" class="p-2 rounded-xl border text-[11px] font-bold flex items-center justify-between bg-white border-slate-200 text-slate-600">
+            <span>Distribuya el total</span>
+            <span>$ 0</span>
           </div>
         </div>
 
@@ -3745,6 +3834,95 @@
       <div id="sale-detail-body" class="p-6 overflow-y-auto flex-1 space-y-4 text-xs">
         <!-- Dynamically rendered by app.js -->
       </div>
+    </div>
+  </div>
+
+  <!-- 14.4. MODAL: REGISTRAR ABONO / COBRO DE CARTERA -->
+  <div id="modal-sale-payment-abono" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden border border-slate-100 max-h-[92vh] flex flex-col">
+      <div class="bg-gradient-to-r from-amber-600 via-orange-600 to-teal-700 p-5 text-white flex items-center justify-between shrink-0 shadow-md">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-white text-lg font-black shadow-inner">
+            <i class="fa-solid fa-hand-holding-dollar"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base leading-tight">Registrar Abono / Pago de Cartera</h3>
+            <p id="abono-sale-ref" class="text-xs text-amber-100">Recaudo de cuenta por cobrar</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-sale-payment-abono')" class="text-white/80 hover:text-white text-xl cursor-pointer transition"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form id="form-sale-abono" onsubmit="submitSaleAbono(event)" class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4 text-xs">
+        <input type="hidden" id="abono-sale-id">
+
+        <!-- Resumen de deuda -->
+        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <span class="text-[10px] font-bold uppercase text-slate-400">Cliente Deudor</span>
+            <strong id="abono-client-name" class="text-sm font-black text-slate-900">-</strong>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white p-2 rounded-xl border border-slate-200">
+              <span class="text-[10px] text-slate-400 block font-semibold">Total Factura</span>
+              <strong id="abono-total-sale" class="text-xs font-black text-slate-900">$ 0</strong>
+            </div>
+            <div class="bg-white p-2 rounded-xl border border-emerald-200">
+              <span class="text-[10px] text-emerald-600 block font-semibold">Ya Pagado</span>
+              <strong id="abono-already-paid" class="text-xs font-black text-emerald-700">$ 0</strong>
+            </div>
+            <div class="bg-rose-50 p-2 rounded-xl border border-rose-200">
+              <span class="text-[10px] text-rose-600 block font-bold">Saldo Pendiente</span>
+              <strong id="abono-pending-balance" class="text-sm font-black text-rose-700">$ 0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Fecha del Abono *</label>
+            <input type="date" id="abono-date" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold" required>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Medio de Pago *</label>
+            <select id="abono-method" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Transferencia Bancaria">Transferencia Bancaria</option>
+              <option value="Nequi">Nequi</option>
+              <option value="Daviplata">Daviplata</option>
+              <option value="Consignación">Consignación</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block font-bold text-slate-800">Valor del Abono / Recaudo ($ COP) *</label>
+            <button type="button" onclick="fillFullSaleAbono()" class="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">
+              Pagar saldo total
+            </button>
+          </div>
+          <input type="text" id="abono-amount" oninput="formatCurrencyInput(this)" class="w-full p-3 bg-white border-2 border-emerald-500 rounded-xl font-black text-emerald-800 text-base" placeholder="$ 0" required>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Observación / N° Comprobante</label>
+          <input type="text" id="abono-notes" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl" placeholder="Ej: Abono en efectivo o ref. transferencia Nequi">
+        </div>
+
+        <!-- Historial de abonos previos -->
+        <div class="space-y-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Historial de Pagos y Abonos de esta Factura</span>
+          <div id="abono-history-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-sale-payment-abono')" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer transition">Cancelar</button>
+          <button type="submit" class="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-black shadow-md flex items-center gap-2 cursor-pointer transition">
+            <i class="fa-solid fa-check-circle"></i> Registrar Cobro
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -3964,8 +4142,8 @@
             <input type="text" id="cli-contact" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl" placeholder="Ej: Don Bernardo Caicedo">
           </div>
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Teléfono / WhatsApp *</label>
-            <input type="text" id="cli-phone" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold" placeholder="Ej: 311 890 3344" required>
+            <label class="block font-bold text-slate-700 mb-1">Teléfono / WhatsApp</label>
+            <input type="text" id="cli-phone" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold" placeholder="Ej: 311 890 3344">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -5191,7 +5369,7 @@
   <datalist id="purchase-inventory-datalist"></datalist>
 
   <!-- Application scripts with cache busting -->
-  <script src="js/data.js?v=1.0.16"></script>
-  <script src="js/app.js?v=1.0.16"></script>
+  <script src="js/data.js?v=1.0.17"></script>
+  <script src="js/app.js?v=1.0.17"></script>
 </body>
 </html>
