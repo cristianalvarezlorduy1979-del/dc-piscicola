@@ -17,13 +17,28 @@ if (typeof Chart !== 'undefined' && Chart.defaults) {
 }
 
 const AUTH_KEY = 'PISCICOLA_AUTH_USER_V1';
+const AUTH_TAB_KEY = 'PISCICOLA_ACTIVE_TAB_V1';
+const AUTH_COMP_KEY = 'PISCICOLA_ACTIVE_COMP_V1';
+const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12 horas de jornada activa sin cierres inesperados
 
 // -------------------------------------------------------------------
 // AUTHENTICATION & ROLE-BASED ACCESS CONTROL (MASTER & CLIENTE LITE)
 // -------------------------------------------------------------------
+function persistActiveSession(userObj) {
+  if (!userObj) return;
+  const payload = { ...userObj, loggedInAt: userObj.loggedInAt || Date.now() };
+  currentUser = payload;
+  if (typeof window !== 'undefined') window.currentUser = payload;
+  try {
+    const serialized = JSON.stringify(payload);
+    localStorage.setItem(AUTH_KEY, serialized);
+    sessionStorage.setItem(AUTH_KEY, serialized);
+  } catch (e) {}
+}
+
 function checkAuthSession() {
   // ─────────────────────────────────────────────────────────────
-  // ACCESO DIRECTO SSO DESDE EL PORTAL CENTRAL (VIA COOKIE COMPARTIDA)
+  // 1. ACCESO DIRECTO SSO DESDE EL PORTAL CENTRAL (VIA COOKIE COMPARTIDA)
   // ─────────────────────────────────────────────────────────────
   try {
     let ticketRaw = null;
@@ -82,11 +97,51 @@ function checkAuthSession() {
     console.warn('Aviso SSO Handshake en Piscícola:', eSSO);
   }
 
-  // Siempre solicitar usuario y contraseña al abrir la web o las apps móviles (nunca autologin)
+  // ─────────────────────────────────────────────────────────────
+  // 2. RESTAURAR SESIÓN ACTIVA (Evita cierres tras recargas, F5 o ahorro de memoria del navegador)
+  // ─────────────────────────────────────────────────────────────
+  try {
+    const rawSession = sessionStorage.getItem(AUTH_KEY) || localStorage.getItem(AUTH_KEY);
+    if (rawSession) {
+      const savedUser = JSON.parse(rawSession);
+      const isFresh = !savedUser.loggedInAt || ((Date.now() - savedUser.loggedInAt) < SESSION_MAX_AGE_MS);
+      if (savedUser && savedUser.email && isFresh) {
+        persistActiveSession({ ...savedUser, loggedInAt: Date.now() });
+
+        const savedCompId = sessionStorage.getItem(AUTH_COMP_KEY) || savedUser.companyId || appData.activeCompanyId;
+        const savedTab = sessionStorage.getItem(AUTH_TAB_KEY);
+
+        if (savedUser.role !== 'master') {
+          if (savedCompId && typeof selectCompanyToManage === 'function') {
+            selectCompanyToManage(savedCompId);
+          }
+          activeTab = (savedTab && savedTab !== 'empresas') ? savedTab : 'dashboard';
+        } else {
+          if (savedCompId && savedTab && savedTab !== 'empresas' && typeof selectCompanyToManage === 'function') {
+            selectCompanyToManage(savedCompId);
+          }
+          activeTab = savedTab || 'empresas';
+        }
+
+        const loginScreen = document.getElementById('login-screen');
+        if (loginScreen) loginScreen.classList.add('hidden');
+        applyUserPermissions();
+        if (typeof updateLayoutForActiveTab === 'function') updateLayoutForActiveTab();
+        return;
+      }
+    }
+  } catch (eSession) {
+    console.warn('No se pudo restaurar sesión previa:', eSession);
+  }
+
+  // 3. Sin sesión activa vigente: mostrar pantalla de acceso
   currentUser = null;
+  if (typeof window !== 'undefined') window.currentUser = null;
   try {
     localStorage.removeItem(AUTH_KEY);
     sessionStorage.removeItem(AUTH_KEY);
+    sessionStorage.removeItem(AUTH_TAB_KEY);
+    sessionStorage.removeItem(AUTH_COMP_KEY);
   } catch (e) {}
 
   const loginScreen = document.getElementById('login-screen');
@@ -255,13 +310,14 @@ function forgotPasswordAlert() {
 }
 
 function loginDirectLite() {
-  currentUser = {
+  activeTab = 'dashboard';
+  persistActiveSession({
     email: 'cliente@dcpiscicola.com',
     name: 'Cliente Invitado',
-    role: 'lite'
-  };
-  activeTab = 'dashboard';
-  localStorage.setItem(AUTH_KEY, JSON.stringify(currentUser));
+    role: 'lite',
+    loggedInAt: Date.now()
+  });
+  try { sessionStorage.setItem(AUTH_TAB_KEY, activeTab); } catch (e) {}
   const loginScreen = document.getElementById('login-screen');
   if (loginScreen) loginScreen.classList.add('hidden');
   applyUserPermissions();
@@ -346,14 +402,13 @@ function performLoginWithProfile(account) {
 
   const isMaster = (account.role === 'master');
   const targetCompId = account.companyId || (appData.companies && appData.companies[0] ? appData.companies[0].id : 'EMP-004');
-  currentUser = {
+  persistActiveSession({
     email: account.email,
     name: account.name || (isMaster ? 'DC Asesorías (Master)' : 'Usuario'),
     companyId: targetCompId,
-    role: account.role || 'lite'
-  };
-
-  localStorage.setItem(AUTH_KEY, JSON.stringify(currentUser));
+    role: account.role || 'lite',
+    loggedInAt: Date.now()
+  });
 
   if (isMaster) {
     // Si ingresa con perfil Master, su destino principal e inmediato es el PANEL MASTER DE EMPRESAS
@@ -365,6 +420,10 @@ function performLoginWithProfile(account) {
     }
     activeTab = 'dashboard';
   }
+  try {
+    sessionStorage.setItem(AUTH_TAB_KEY, activeTab);
+    sessionStorage.setItem(AUTH_COMP_KEY, targetCompId);
+  } catch (e) {}
 
   closeModal('modal-select-login-profile');
   const loginScreen = document.getElementById('login-screen');
@@ -544,9 +603,14 @@ function setupLoginForm() {
 }
 
 function logout() {
-  localStorage.removeItem(AUTH_KEY);
-  try { sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
+  try {
+    localStorage.removeItem(AUTH_KEY);
+    sessionStorage.removeItem(AUTH_KEY);
+    sessionStorage.removeItem(AUTH_TAB_KEY);
+    sessionStorage.removeItem(AUTH_COMP_KEY);
+  } catch (e) {}
   currentUser = null;
+  if (typeof window !== 'undefined') window.currentUser = null;
 
   const isCapacitorNative = (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
@@ -986,7 +1050,15 @@ if (typeof window !== 'undefined') {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!refreshing) {
         refreshing = true;
-        window.location.reload();
+        // NUNCA recargar a la fuerza si el usuario ya inició sesión y está trabajando
+        if (!currentUser) {
+          window.location.reload();
+        } else {
+          console.log('📲 Nueva versión lista en segundo plano. Se aplicará en tu próxima recarga.');
+          if (typeof showNotification === 'function') {
+            showNotification('Actualización instalada en segundo plano. Puedes seguir trabajando sin interrupciones.', 'info', 5000);
+          }
+        }
       }
     });
     window.addEventListener('load', () => {
@@ -1153,6 +1225,10 @@ function setupNavigation() {
 function switchTab(tabName, unitId = null) {
   activeTab = tabName;
   if (unitId) selectedUnitId = unitId;
+  try {
+    sessionStorage.setItem(AUTH_TAB_KEY, tabName);
+    if (currentUser) persistActiveSession({ ...currentUser, loggedInAt: Date.now() });
+  } catch (e) {}
   updateLayoutForActiveTab();
   document.querySelectorAll('.nav-link').forEach(b => {
     if (b.getAttribute('data-tab') === tabName) {
@@ -2081,6 +2157,7 @@ function selectCompanyToManage(companyId) {
 
   // 1. Establecer la nueva empresa activa
   appData.activeCompanyId = comp.id;
+  try { sessionStorage.setItem(AUTH_COMP_KEY, comp.id); } catch (e) {}
   if (!appData.companyStores) appData.companyStores = {};
 
   // 2. Garantizar que el almacén de destino exista y esté hidratado con datos completos
