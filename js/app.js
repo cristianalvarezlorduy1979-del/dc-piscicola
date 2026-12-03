@@ -17236,6 +17236,11 @@ function openNewSaleModal(defaultHarvestId = null) {
   if (mixTransfer) mixTransfer.value = '$ 0';
   if (mixCredit) mixCredit.value = '$ 0';
 
+  const partialAmt = document.getElementById('sale-partial-amount');
+  const partialMethod = document.getElementById('sale-partial-method');
+  if (partialAmt) partialAmt.value = '$ 0';
+  if (partialMethod) partialMethod.value = 'Efectivo';
+
   const payMethod = document.getElementById('sale-payment-method');
   if (payMethod) payMethod.value = 'contado';
   onSalePaymentMethodChange();
@@ -17355,6 +17360,7 @@ function calculateSaleFinancials() {
   }
 
   updateSaleMixedPaymentPreview();
+  updateSalePartialPaymentPreview();
 }
 
 function onSalePaymentMethodChange() {
@@ -17369,6 +17375,60 @@ function onSalePaymentMethodChange() {
     if (mixBox) mixBox.classList.add('hidden');
     if (statusEl) {
       statusEl.value = (method === 'credito') ? 'pendiente' : 'pagado';
+    }
+  }
+  onSalePaymentStatusChange();
+}
+
+function onSalePaymentStatusChange() {
+  const method = document.getElementById('sale-payment-method')?.value || 'contado';
+  const status = document.getElementById('sale-payment-status')?.value || 'pagado';
+  const partialBox = document.getElementById('sale-partial-payment-box');
+
+  if (partialBox) {
+    if (status === 'parcial' && method !== 'mixto') {
+      partialBox.classList.remove('hidden');
+      updateSalePartialPaymentPreview();
+      const input = document.getElementById('sale-partial-amount');
+      if (input && parseCurrency(input.value) === 0) {
+        setTimeout(() => input.focus(), 40);
+      }
+    } else {
+      partialBox.classList.add('hidden');
+    }
+  }
+}
+
+function updateSalePartialPaymentPreview() {
+  const method = document.getElementById('sale-payment-method')?.value || 'contado';
+  const status = document.getElementById('sale-payment-status')?.value || 'pagado';
+  if (status !== 'parcial' || method === 'mixto') return;
+
+  const qty = parseFloat(document.getElementById('sale-quantity')?.value) || 0;
+  const price = parseCurrency(document.getElementById('sale-price-per-kg')?.value) || 0;
+  const total = Math.round(qty * price);
+  const abono = parseCurrency(document.getElementById('sale-partial-amount')?.value) || 0;
+  const remaining = Math.max(0, total - abono);
+
+  const remEl = document.getElementById('sale-partial-remaining-display');
+  if (remEl) remEl.innerText = formatCurrency(remaining);
+
+  const sumEl = document.getElementById('sale-partial-summary');
+  if (sumEl) {
+    if (total <= 0) {
+      sumEl.classList.add('hidden');
+    } else if (abono <= 0) {
+      sumEl.classList.remove('hidden');
+      sumEl.className = 'text-[11px] font-bold p-2 rounded-xl border bg-amber-100/70 border-amber-300 text-amber-900';
+      sumEl.innerHTML = `<i class="fa-solid fa-circle-info mr-1"></i> Ingrese el valor del abono inicial recibido. Si no hubo abono, cambie el estado a "Pendiente por Cobrar".`;
+    } else if (abono >= total) {
+      sumEl.classList.remove('hidden');
+      sumEl.className = 'text-[11px] font-bold p-2 rounded-xl border bg-rose-50 border-rose-200 text-rose-700';
+      sumEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i> El abono (${formatCurrency(abono)}) cubre o supera el total de la factura (${formatCurrency(total)}). Cambie el estado a "Pagado / Cobrado".`;
+    } else {
+      sumEl.classList.remove('hidden');
+      sumEl.className = 'text-[11px] font-bold p-2 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-800';
+      sumEl.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Abono inicial: <strong>${formatCurrency(abono)}</strong> • Saldo a Cuentas por Cobrar: <strong class="text-rose-700">${formatCurrency(remaining)}</strong>`;
     }
   }
 }
@@ -17471,9 +17531,10 @@ function submitNewSale(event) {
   const grossProfit = totalAmount - totalCost;
   const profitMarginPct = totalAmount > 0 ? Math.round(((grossProfit / totalAmount) * 100) * 10) / 10 : 0;
 
-  // Validar y construir estructura de pago (contado / transferencia / credito / mixto)
+  // Validar y construir estructura de pago (contado / transferencia / credito / parcial / mixto)
   let paymentBreakdown = null;
   let initialPaidAmount = totalAmount;
+  let initialPaidMethod = '';
   let creditAmount = 0;
 
   if (paymentMethod === 'mixto') {
@@ -17491,6 +17552,22 @@ function submitNewSale(event) {
     initialPaidAmount = cash + transfer;
     creditAmount = credit;
     paymentStatus = credit > 0 ? (initialPaidAmount > 0 ? 'parcial' : 'pendiente') : 'pagado';
+  } else if (paymentStatus === 'parcial') {
+    const partialAmt = parseCurrency(document.getElementById('sale-partial-amount')?.value) || 0;
+    initialPaidMethod = document.getElementById('sale-partial-method')?.value || 'Efectivo';
+
+    if (partialAmt <= 0) {
+      showNotification('Para "Abono Parcial" debe ingresar el valor del abono inicial (o cambie el estado a "Pendiente por Cobrar").', 'warning');
+      return;
+    }
+    if (partialAmt >= totalAmount) {
+      showNotification(`El abono inicial (${formatCurrency(partialAmt)}) cubre el total de la venta (${formatCurrency(totalAmount)}). Seleccione estado "Pagado / Cobrado".`, 'warning');
+      return;
+    }
+
+    initialPaidAmount = partialAmt;
+    creditAmount = Math.max(0, totalAmount - partialAmt);
+    paymentStatus = 'parcial';
   } else if (paymentMethod === 'credito' || paymentStatus === 'pendiente') {
     initialPaidAmount = 0;
     creditAmount = totalAmount;
@@ -17530,6 +17607,7 @@ function submitNewSale(event) {
     paymentMethod,
     paymentBreakdown,
     initialPaidAmount,
+    initialPaidMethod,
     paidAmount: initialPaidAmount,
     creditAmount,
     pendingBalance: creditAmount,
@@ -17605,6 +17683,10 @@ function openEditSaleModal(saleId) {
   setVal('edit-sale-mix-transfer', formatCurrency(b.transfer || 0));
   setVal('edit-sale-mix-credit', formatCurrency(b.credit || 0));
 
+  // Cargar valores de abono parcial si existen
+  setVal('edit-sale-partial-amount', formatCurrency(sale.initialPaidAmount || 0));
+  setVal('edit-sale-partial-method', sale.initialPaidMethod || 'Efectivo');
+
   onEditSalePaymentMethodChange(true);
   calculateEditSaleFinancials();
   openModal('modal-edit-sale');
@@ -17651,6 +17733,7 @@ function calculateEditSaleFinancials() {
   }
 
   updateEditSaleMixedPaymentPreview();
+  updateEditSalePartialPaymentPreview();
 }
 
 function onEditSalePaymentMethodChange(preserveStatus = false) {
@@ -17665,6 +17748,56 @@ function onEditSalePaymentMethodChange(preserveStatus = false) {
     if (mixBox) mixBox.classList.add('hidden');
     if (statusEl && !preserveStatus) {
       statusEl.value = (method === 'credito') ? 'pendiente' : 'pagado';
+    }
+  }
+  onEditSalePaymentStatusChange();
+}
+
+function onEditSalePaymentStatusChange() {
+  const method = document.getElementById('edit-sale-payment-method')?.value || 'contado';
+  const status = document.getElementById('edit-sale-payment-status')?.value || 'pagado';
+  const partialBox = document.getElementById('edit-sale-partial-payment-box');
+
+  if (partialBox) {
+    if (status === 'parcial' && method !== 'mixto') {
+      partialBox.classList.remove('hidden');
+      updateEditSalePartialPaymentPreview();
+    } else {
+      partialBox.classList.add('hidden');
+    }
+  }
+}
+
+function updateEditSalePartialPaymentPreview() {
+  const method = document.getElementById('edit-sale-payment-method')?.value || 'contado';
+  const status = document.getElementById('edit-sale-payment-status')?.value || 'pagado';
+  if (status !== 'parcial' || method === 'mixto') return;
+
+  const qty = parseFloat(document.getElementById('edit-sale-quantity')?.value) || 0;
+  const price = parseCurrency(document.getElementById('edit-sale-price-per-kg')?.value) || 0;
+  const total = Math.round(qty * price);
+  const abono = parseCurrency(document.getElementById('edit-sale-partial-amount')?.value) || 0;
+  const remaining = Math.max(0, total - abono);
+
+  const remEl = document.getElementById('edit-sale-partial-remaining-display');
+  if (remEl) remEl.innerText = formatCurrency(remaining);
+
+  const sumEl = document.getElementById('edit-sale-partial-summary');
+  if (sumEl) {
+    if (total <= 0) {
+      sumEl.classList.add('hidden');
+    } else if (abono <= 0) {
+      sumEl.classList.remove('hidden');
+      sumEl.className = 'text-[11px] font-bold p-2 rounded-xl border bg-amber-100/70 border-amber-300 text-amber-900';
+      sumEl.innerHTML = `<i class="fa-solid fa-circle-info mr-1"></i> Ingrese el valor del abono inicial recibido.`;
+    } else if (abono >= total) {
+      sumEl.classList.remove('hidden');
+      sumEl.className = 'text-[11px] font-bold p-2 rounded-xl border bg-rose-50 border-rose-200 text-rose-700';
+      sumEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i> El abono cubre el total de la factura. Cambie el estado a "Pagado".`;
+    } else {
+      sumEl.classList.remove('hidden');
+      sumEl.className = 'text-[11px] font-bold p-2 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-800';
+      sumEl.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Abono inicial: <strong>${formatCurrency(abono)}</strong> • Saldo restante: <strong class="text-rose-700">${formatCurrency(remaining)}</strong>`;
     }
   }
 }
@@ -17764,6 +17897,7 @@ function submitEditSale(event) {
 
   let paymentBreakdown = null;
   let initialPaidAmount = totalAmount;
+  let initialPaidMethod = sale.initialPaidMethod || '';
   let creditAmount = 0;
 
   if (paymentMethod === 'mixto') {
@@ -17780,7 +17914,22 @@ function submitEditSale(event) {
     paymentBreakdown = { cash, transfer, credit };
     initialPaidAmount = cash + transfer;
     creditAmount = credit;
-  } else if (paymentMethod === 'credito' || paymentStatus === 'pendiente' || paymentStatus === 'parcial') {
+  } else if (paymentStatus === 'parcial') {
+    const partialAmt = parseCurrency(document.getElementById('edit-sale-partial-amount')?.value) || 0;
+    initialPaidMethod = document.getElementById('edit-sale-partial-method')?.value || 'Efectivo';
+
+    if (partialAmt <= 0 && abonosSum <= 0) {
+      showNotification('Para "Abono Parcial" debe ingresar el valor del abono inicial (o cambie el estado a "Pendiente por Cobrar").', 'warning');
+      return;
+    }
+    if (partialAmt >= totalAmount) {
+      showNotification(`El abono inicial (${formatCurrency(partialAmt)}) cubre el total. Seleccione "Pagado / Cobrado".`, 'warning');
+      return;
+    }
+
+    initialPaidAmount = partialAmt;
+    creditAmount = Math.max(0, totalAmount - partialAmt);
+  } else if (paymentMethod === 'credito' || paymentStatus === 'pendiente') {
     initialPaidAmount = 0;
     creditAmount = totalAmount;
   } else {
@@ -17810,6 +17959,7 @@ function submitEditSale(event) {
   sale.paymentMethod = paymentMethod;
   sale.paymentBreakdown = paymentBreakdown;
   sale.initialPaidAmount = initialPaidAmount;
+  sale.initialPaidMethod = initialPaidMethod;
   sale.paidAmount = paidAmount;
   sale.creditAmount = creditAmount;
   sale.pendingBalance = pendingBalance;
@@ -17874,7 +18024,7 @@ function openSalePaymentAbonoModal(saleId) {
         ${fin.initialPaid > 0 ? `
           <div class="flex items-center justify-between text-[11px] bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
             <div>
-              <strong class="text-slate-700">Pago inicial (Venta Mixta)</strong>
+              <strong class="text-slate-700">${sale.paymentMethod === 'mixto' ? 'Pago inicial (Venta Mixta)' : `Abono inicial (${escapeHtml(sale.initialPaidMethod || 'Contado')})`}</strong>
               <span class="text-slate-400 ml-1">${formatDate(sale.date)}</span>
             </div>
             <span class="font-bold text-emerald-700">${formatCurrency(fin.initialPaid)}</span>
@@ -18083,7 +18233,12 @@ function openSaleDetailModal(saleId) {
               <div class="bg-white p-1.5 rounded-lg border border-indigo-100"><span class="text-slate-400 block text-[9px]">Crédito</span><strong class="text-amber-700">${formatCurrency(fin.breakdown.credit || 0)}</strong></div>
             </div>
           </div>
-        ` : ''}
+        ` : (fin.initialPaid > 0 && fin.initialCredit > 0 ? `
+          <div class="bg-amber-50/60 p-3 rounded-xl border border-amber-200/70 text-[11px] flex justify-between items-center">
+            <span class="font-bold text-amber-900">Abono Inicial Recibido (${escapeHtml(sale.initialPaidMethod || 'Efectivo')})</span>
+            <strong class="text-emerald-700">${formatCurrency(fin.initialPaid)}</strong>
+          </div>
+        ` : '')}
 
         ${fin.payments.length > 0 ? `
           <div class="bg-emerald-50/40 p-3 rounded-xl border border-emerald-100 text-[11px] space-y-1.5">
@@ -21841,9 +21996,13 @@ if (typeof window !== 'undefined') {
   window.computeHarvestInventoryBalances = computeHarvestInventoryBalances;
   window.getSaleFinancialStatus = getSaleFinancialStatus;
   window.onSalePaymentMethodChange = onSalePaymentMethodChange;
+  window.onSalePaymentStatusChange = onSalePaymentStatusChange;
+  window.updateSalePartialPaymentPreview = updateSalePartialPaymentPreview;
   window.updateSaleMixedPaymentPreview = updateSaleMixedPaymentPreview;
   window.fillSaleMixedRemaining = fillSaleMixedRemaining;
   window.onEditSalePaymentMethodChange = onEditSalePaymentMethodChange;
+  window.onEditSalePaymentStatusChange = onEditSalePaymentStatusChange;
+  window.updateEditSalePartialPaymentPreview = updateEditSalePartialPaymentPreview;
   window.updateEditSaleMixedPaymentPreview = updateEditSaleMixedPaymentPreview;
   window.fillEditSaleMixedRemaining = fillEditSaleMixedRemaining;
   window.openSalePaymentAbonoModal = openSalePaymentAbonoModal;

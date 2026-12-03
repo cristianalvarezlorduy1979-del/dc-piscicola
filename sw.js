@@ -1,5 +1,5 @@
 // DC Piscícola - Service Worker
-const CACHE_NAME = 'piscicola-v1.0.17';
+const CACHE_NAME = 'piscicola-v1.0.18';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
