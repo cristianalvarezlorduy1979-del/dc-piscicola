@@ -17216,8 +17216,15 @@ function totalCostoVentasForHarvests(sales) {
 }
 
 // ----------------------------------------------------
-// SUB-TAB 3: VENTAS POR CLIENTE
+// SUB-TAB 3: VENTAS POR CLIENTE (MODO LISTA)
 // ----------------------------------------------------
+function filterSalesByClientName(clientName) {
+  ventasSearchTerm = clientName || '';
+  ventasStatusFilter = 'todos';
+  ventasSubTab = 'ventas';
+  renderVentas();
+}
+
 function renderVentasPorCliente(sales) {
   if (sales.length === 0) {
     return `<div class="py-12 text-center text-xs text-slate-400">Sin historial de ventas para agrupar por cliente.</div>`;
@@ -17228,18 +17235,30 @@ function renderVentasPorCliente(sales) {
   sales.forEach(s => {
     const cName = s.clientName || 'Cliente General';
     const fin = getSaleFinancialStatus(s);
+    const kg = parseFloat(s.quantityKg) || 0;
+    const isCourtesy = fin.status === 'cortesia';
+
     if (!clientMap[cName]) {
       clientMap[cName] = {
         name: cName,
         totalKg: 0,
+        commercialKg: 0,
+        courtesyCount: 0,
         totalAmount: 0,
+        paidAmount: 0,
         pendingBalance: 0,
         salesCount: 0,
         lastSaleDate: s.date
       };
     }
-    clientMap[cName].totalKg += (parseFloat(s.quantityKg) || 0);
+    clientMap[cName].totalKg += kg;
+    if (isCourtesy) {
+      clientMap[cName].courtesyCount += 1;
+    } else {
+      clientMap[cName].commercialKg += kg;
+    }
     clientMap[cName].totalAmount += (parseFloat(s.totalAmount) || 0);
+    clientMap[cName].paidAmount += fin.paidAmount;
     clientMap[cName].pendingBalance += fin.pendingBalance;
     clientMap[cName].salesCount += 1;
     if (s.date > clientMap[cName].lastSaleDate) {
@@ -17249,47 +17268,91 @@ function renderVentasPorCliente(sales) {
 
   const clientList = Object.values(clientMap).sort((a, b) => b.totalAmount - a.totalAmount);
 
-  return `
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      ${clientList.map(c => {
-        const avgPrice = c.totalKg > 0 ? (c.totalAmount / c.totalKg) : 0;
-        return `
-          <div class="bg-slate-50 p-4 rounded-2xl border ${c.pendingBalance > 0 ? 'border-amber-200' : 'border-slate-200/80'} space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2 min-w-0">
-                <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">
-                  <i class="fa-solid fa-user-tie"></i>
-                </div>
-                <h4 class="font-bold text-slate-900 text-xs truncate">${escapeHtml(c.name)}</h4>
-              </div>
-              <span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-md text-[10px] font-bold shrink-0">
-                ${c.salesCount} ${c.salesCount === 1 ? 'venta' : 'ventas'}
-              </span>
-            </div>
+  const sumSales = clientList.reduce((acc, c) => acc + c.salesCount, 0);
+  const sumKg = clientList.reduce((acc, c) => acc + c.totalKg, 0);
+  const sumCommercialKg = clientList.reduce((acc, c) => acc + c.commercialKg, 0);
+  const sumAmount = clientList.reduce((acc, c) => acc + c.totalAmount, 0);
+  const sumPaid = clientList.reduce((acc, c) => acc + c.paidAmount, 0);
+  const sumPending = clientList.reduce((acc, c) => acc + c.pendingBalance, 0);
+  const globalAvgPrice = sumCommercialKg > 0 ? (sumAmount / sumCommercialKg) : 0;
 
-            <div class="grid grid-cols-2 gap-2 text-xs bg-white p-2.5 rounded-xl border border-slate-100">
-              <div>
-                <span class="text-[10px] text-slate-400 block font-semibold">Total Kilos:</span>
-                <span class="font-black text-slate-900">${formatNumber(c.totalKg, 1)} kg</span>
-              </div>
-              <div>
-                <span class="text-[10px] text-slate-400 block font-semibold">Facturado ($):</span>
-                <span class="font-black text-emerald-700">${formatCurrency(c.totalAmount)}</span>
-              </div>
-              ${c.pendingBalance > 0 ? `
-                <div class="col-span-2 pt-1.5 border-t border-amber-100 flex items-center justify-between text-[11px] bg-amber-50/70 -mx-2.5 px-2.5 py-1">
-                  <span class="text-amber-800 font-bold"><i class="fa-solid fa-clock mr-1"></i>Saldo por cobrar:</span>
-                  <button onclick="setVentasSubTab('cartera')" class="font-black text-rose-700 hover:underline cursor-pointer">${formatCurrency(c.pendingBalance)} →</button>
-                </div>
-              ` : ''}
-              <div class="col-span-2 pt-1 border-t border-slate-100 flex justify-between text-[11px]">
-                <span class="text-slate-500">Precio promedio: <strong>${formatCurrency(avgPrice)}/kg</strong></span>
-                <span class="text-slate-400 text-[10px]">Última: ${formatDate(c.lastSaleDate)}</span>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('')}
+  return `
+    <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
+          <tr>
+            <th class="p-3.5 w-10 text-center">#</th>
+            <th class="p-3.5">Cliente / Comprador</th>
+            <th class="p-3.5 text-center">Ventas</th>
+            <th class="p-3.5 text-right">Total Kilos</th>
+            <th class="p-3.5 text-right">Precio Prom.</th>
+            <th class="p-3.5 text-right">Total Facturado</th>
+            <th class="p-3.5 text-right">Pagado / Recaudado</th>
+            <th class="p-3.5 text-right">Saldo por Cobrar</th>
+            <th class="p-3.5 text-center">Última Compra</th>
+            <th class="p-3.5 text-center">Detalle</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${clientList.map((c, idx) => {
+            const avgPrice = c.commercialKg > 0 ? (c.totalAmount / c.commercialKg) : 0;
+            const safeJsName = (c.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `
+              <tr class="hover:bg-slate-50/90 transition ${c.pendingBalance > 0 ? 'bg-amber-50/25' : ''}">
+                <td class="p-3.5 text-center font-bold text-slate-400">${idx + 1}</td>
+                <td class="p-3.5">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0">
+                      <i class="fa-solid fa-user-tie"></i>
+                    </div>
+                    <div>
+                      <div class="font-extrabold text-slate-900 text-xs">${escapeHtml(c.name)}</div>
+                      ${c.courtesyCount > 0 ? `<span class="text-[10px] text-purple-700 font-semibold"><i class="fa-solid fa-gift mr-0.5"></i>${c.courtesyCount} cortesía${c.courtesyCount > 1 ? 's' : ''}</span>` : ''}
+                    </div>
+                  </div>
+                </td>
+                <td class="p-3.5 text-center whitespace-nowrap">
+                  <span class="px-2.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-full text-[10px] font-bold">
+                    ${c.salesCount} ${c.salesCount === 1 ? 'venta' : 'ventas'}
+                  </span>
+                </td>
+                <td class="p-3.5 text-right font-black text-slate-900 whitespace-nowrap">${formatNumber(c.totalKg, 1)} kg</td>
+                <td class="p-3.5 text-right font-semibold text-slate-600 whitespace-nowrap">${avgPrice > 0 ? `${formatCurrency(avgPrice)}/kg` : '-'}</td>
+                <td class="p-3.5 text-right font-black text-emerald-700 whitespace-nowrap">${formatCurrency(c.totalAmount)}</td>
+                <td class="p-3.5 text-right font-bold text-slate-700 whitespace-nowrap">${formatCurrency(c.paidAmount)}</td>
+                <td class="p-3.5 text-right whitespace-nowrap">
+                  ${c.pendingBalance > 0 ? `
+                    <button onclick="setVentasSubTab('cartera')" class="font-black text-rose-700 hover:underline cursor-pointer inline-flex items-center gap-1" title="Ir a Cuentas por Cobrar">
+                      ${formatCurrency(c.pendingBalance)} <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                    </button>
+                  ` : `
+                    <span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold">Al día</span>
+                  `}
+                </td>
+                <td class="p-3.5 text-center text-slate-500 whitespace-nowrap">${formatDate(c.lastSaleDate)}</td>
+                <td class="p-3.5 text-center whitespace-nowrap">
+                  <button onclick="filterSalesByClientName('${safeJsName}')" class="px-2.5 py-1 bg-slate-100 hover:bg-indigo-600 text-slate-700 hover:text-white rounded-lg text-[11px] font-bold transition cursor-pointer inline-flex items-center gap-1" title="Ver historial de ventas de este cliente">
+                    <i class="fa-solid fa-eye text-[10px]"></i> Ver
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+        <tfoot class="bg-slate-900 text-white font-black text-xs">
+          <tr>
+            <td class="p-3.5 text-center text-slate-400">Σ</td>
+            <td class="p-3.5 uppercase tracking-wider text-teal-300">Totales (${clientList.length} ${clientList.length === 1 ? 'cliente' : 'clientes'})</td>
+            <td class="p-3.5 text-center">${sumSales}</td>
+            <td class="p-3.5 text-right whitespace-nowrap">${formatNumber(sumKg, 1)} kg</td>
+            <td class="p-3.5 text-right whitespace-nowrap text-slate-300">${formatCurrency(globalAvgPrice)}/kg</td>
+            <td class="p-3.5 text-right whitespace-nowrap text-emerald-300">${formatCurrency(sumAmount)}</td>
+            <td class="p-3.5 text-right whitespace-nowrap text-cyan-300">${formatCurrency(sumPaid)}</td>
+            <td class="p-3.5 text-right whitespace-nowrap ${sumPending > 0 ? 'text-amber-300' : 'text-emerald-300'}">${formatCurrency(sumPending)}</td>
+            <td colspan="2" class="p-3.5"></td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   `;
 }
@@ -22136,6 +22199,7 @@ if (typeof window !== 'undefined') {
 
   // Ventas, Pago Mixto, Cartera y Control de Cosechas
   window.setCarteraViewFilter = setCarteraViewFilter;
+  window.filterSalesByClientName = filterSalesByClientName;
   window.syncClientsFromExistingSales = syncClientsFromExistingSales;
   window.populateSaleClientSelect = populateSaleClientSelect;
   window.populateEditSaleClientDatalist = populateEditSaleClientDatalist;
