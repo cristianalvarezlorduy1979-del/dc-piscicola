@@ -16439,6 +16439,22 @@ function getSaleFinancialStatus(sale) {
   const breakdown = sale.paymentBreakdown || null;
   const method = sale.paymentMethod || 'contado';
 
+  if (method === 'cortesia' || sale.paymentStatus === 'cortesia') {
+    return {
+      total: 0,
+      initialPaid: 0,
+      initialCredit: 0,
+      abonosSum: 0,
+      paidAmount: 0,
+      pendingBalance: 0,
+      status: 'cortesia',
+      isCreditSale: false,
+      isCourtesy: true,
+      breakdown: null,
+      payments: []
+    };
+  }
+
   let initialPaid = 0;
   let initialCredit = 0;
 
@@ -16495,6 +16511,7 @@ function getPaymentMethodLabel(sale) {
     contado: 'Contado / Efectivo',
     transferencia: 'Transferencia Bancaria',
     credito: 'Crédito Comercial',
+    cortesia: 'Cortesía / Obsequio',
     anticipado: 'Pago Anticipado'
   };
   return map[m] || m;
@@ -16513,12 +16530,14 @@ function renderVentas() {
 
   // Global KPIs
   const totalKgVendidos = sales.reduce((sum, s) => sum + (parseFloat(s.quantityKg) || 0), 0);
+  const totalKgComerciales = sales.filter(s => s.paymentMethod !== 'cortesia' && s.paymentStatus !== 'cortesia').reduce((sum, s) => sum + (parseFloat(s.quantityKg) || 0), 0);
+  const totalKgCortesias = Math.max(0, Math.round((totalKgVendidos - totalKgComerciales) * 10) / 10);
   const totalKgCosechados = harvestInv.totalBaseKg;
   const totalIngresos = sales.reduce((sum, s) => sum + (parseFloat(s.totalAmount) || 0), 0);
   const totalCostoVentas = sales.reduce((sum, s) => sum + (parseFloat(s.totalCost) || ((parseFloat(s.quantityKg) || 0) * (parseFloat(s.productionCostPerKg) || 0))), 0);
   const totalUtilidad = totalIngresos - totalCostoVentas;
   const margenGlobalPct = totalIngresos > 0 ? ((totalUtilidad / totalIngresos) * 100).toFixed(1) : '0.0';
-  const precioPromedioKg = totalKgVendidos > 0 ? (totalIngresos / totalKgVendidos) : 0;
+  const precioPromedioKg = totalKgComerciales > 0 ? (totalIngresos / totalKgComerciales) : 0;
   const costoPromedioKg = totalKgVendidos > 0 ? (totalCostoVentas / totalKgVendidos) : 0;
   const kilosDisponibles = harvestInv.totalRemainingKg;
   const pctComercializado = totalKgCosechados > 0 ? Math.min(100, Math.round((harvestInv.totalSoldKg / totalKgCosechados) * 100)) : 0;
@@ -16649,9 +16668,9 @@ function renderVentas() {
 
       <!-- Main Container with Sub-Tabs -->
       <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <!-- Sub-Tabs Navigation -->
-        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-2 overflow-x-auto text-xs font-bold">
+        <!-- Sub-Tabs Navigation (Distribución limpia sin barra de desplazamiento horizontal) -->
+        <div class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
             <button onclick="setVentasSubTab('ventas')" class="px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${ventasSubTab === 'ventas' ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
               <i class="fa-solid fa-list-check"></i>
               <span>Registro de Ventas</span>
@@ -16674,13 +16693,14 @@ function renderVentas() {
           </div>
 
           ${ventasSubTab === 'ventas' ? `
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-bold">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-bold">
                 <button onclick="setVentasStatusFilter('todos')" class="px-2.5 py-1 rounded-lg cursor-pointer transition ${ventasStatusFilter === 'todos' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-700'}">Todas</button>
                 <button onclick="setVentasStatusFilter('pagado')" class="px-2.5 py-1 rounded-lg cursor-pointer transition ${ventasStatusFilter === 'pagado' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-700'}">Pagadas</button>
                 <button onclick="setVentasStatusFilter('pendiente')" class="px-2.5 py-1 rounded-lg cursor-pointer transition ${ventasStatusFilter === 'pendiente' ? 'bg-amber-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-700'}">Por Cobrar</button>
+                <button onclick="setVentasStatusFilter('cortesia')" class="px-2.5 py-1 rounded-lg cursor-pointer transition ${ventasStatusFilter === 'cortesia' ? 'bg-purple-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-700'}"><i class="fa-solid fa-gift mr-1 text-[10px]"></i>Cortesías</button>
               </div>
-              <div class="relative w-full sm:w-56">
+              <div class="relative w-full sm:w-64">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
                 <input type="text" id="ventas-search-input" onkeyup="onVentasSearchChange(this.value)" value="${escapeHtml(ventasSearchTerm)}" placeholder="Buscar por cliente, producto..." class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:border-teal-500 transition">
               </div>
@@ -16727,6 +16747,7 @@ function renderTablaRegistroVentas(sales) {
     const fin = getSaleFinancialStatus(s);
     if (ventasStatusFilter === 'pagado') return fin.status === 'pagado';
     if (ventasStatusFilter === 'pendiente') return fin.pendingBalance > 0;
+    if (ventasStatusFilter === 'cortesia') return fin.status === 'cortesia';
     return true;
   });
 
@@ -16779,13 +16800,15 @@ function renderTablaRegistroVentas(sales) {
             const fin = getSaleFinancialStatus(s);
             const payLabel = getPaymentMethodLabel(s);
 
-            const statusBadge = fin.status === 'pagado'
-              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">Pagado</span>`
-              : fin.status === 'parcial'
-                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-100 text-sky-800">Parcial</span>
-                   <div class="text-[10px] font-black text-amber-700 mt-0.5">Debe: ${formatCurrency(fin.pendingBalance)}</div>`
-                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800">Por Cobrar</span>
-                   <div class="text-[10px] font-black text-rose-700 mt-0.5">${formatCurrency(fin.pendingBalance)}</div>`;
+            const statusBadge = fin.status === 'cortesia'
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-800 inline-flex items-center gap-1"><i class="fa-solid fa-gift text-[9px]"></i> Cortesía</span>`
+              : fin.status === 'pagado'
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">Pagado</span>`
+                : fin.status === 'parcial'
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-100 text-sky-800">Parcial</span>
+                     <div class="text-[10px] font-black text-amber-700 mt-0.5">Debe: ${formatCurrency(fin.pendingBalance)}</div>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800">Por Cobrar</span>
+                     <div class="text-[10px] font-black text-rose-700 mt-0.5">${formatCurrency(fin.pendingBalance)}</div>`;
 
             return `
               <tr class="hover:bg-slate-50/80 transition">
@@ -17444,15 +17467,33 @@ function onSalePaymentMethodChange() {
   const method = document.getElementById('sale-payment-method')?.value || 'contado';
   const statusEl = document.getElementById('sale-payment-status');
   const mixBox = document.getElementById('sale-mixed-payment-box');
+  const priceInput = document.getElementById('sale-price-per-kg');
 
-  if (method === 'mixto') {
-    if (mixBox) mixBox.classList.remove('hidden');
-    updateSaleMixedPaymentPreview();
-  } else {
+  if (method === 'cortesia') {
     if (mixBox) mixBox.classList.add('hidden');
-    if (statusEl) {
-      statusEl.value = (method === 'credito') ? 'pendiente' : 'pagado';
+    if (priceInput) {
+      const currentVal = parseCurrency(priceInput.value) || 0;
+      if (currentVal > 0) priceInput.dataset.prevPrice = priceInput.value;
+      priceInput.value = '$ 0';
     }
+    if (statusEl) statusEl.value = 'cortesia';
+    calculateSaleFinancials();
+  } else {
+    // Si venía de cortesía y tenía precio guardado, restaurarlo
+    if (priceInput && parseCurrency(priceInput.value) === 0 && priceInput.dataset.prevPrice) {
+      priceInput.value = priceInput.dataset.prevPrice;
+      delete priceInput.dataset.prevPrice;
+    }
+    if (method === 'mixto') {
+      if (mixBox) mixBox.classList.remove('hidden');
+      updateSaleMixedPaymentPreview();
+    } else {
+      if (mixBox) mixBox.classList.add('hidden');
+      if (statusEl) {
+        statusEl.value = (method === 'credito') ? 'pendiente' : 'pagado';
+      }
+    }
+    calculateSaleFinancials();
   }
   onSalePaymentStatusChange();
 }
@@ -17598,23 +17639,30 @@ function submitNewSale(event) {
   let paymentStatus = document.getElementById('sale-payment-status').value || 'pagado';
   const notes = document.getElementById('sale-notes').value.trim();
 
-  if (quantityKg <= 0 || unitPrice <= 0) {
+  const isCourtesy = (paymentMethod === 'cortesia' || paymentStatus === 'cortesia');
+  const effectiveUnitPrice = isCourtesy ? 0 : unitPrice;
+
+  if (quantityKg <= 0 || (!isCourtesy && effectiveUnitPrice <= 0)) {
     showNotification('Por favor ingrese una cantidad en kilos y precio de venta válidos (mayores a cero).', 'warning');
     return;
   }
 
-  const totalAmount = Math.round(quantityKg * unitPrice);
+  const totalAmount = isCourtesy ? 0 : Math.round(quantityKg * effectiveUnitPrice);
   const totalCost = Math.round(quantityKg * costPerKg);
   const grossProfit = totalAmount - totalCost;
   const profitMarginPct = totalAmount > 0 ? Math.round(((grossProfit / totalAmount) * 100) * 10) / 10 : 0;
 
-  // Validar y construir estructura de pago (contado / transferencia / credito / parcial / mixto)
+  // Validar y construir estructura de pago (contado / transferencia / credito / parcial / mixto / cortesia)
   let paymentBreakdown = null;
   let initialPaidAmount = totalAmount;
   let initialPaidMethod = '';
   let creditAmount = 0;
 
-  if (paymentMethod === 'mixto') {
+  if (isCourtesy) {
+    initialPaidAmount = 0;
+    creditAmount = 0;
+    paymentStatus = 'cortesia';
+  } else if (paymentMethod === 'mixto') {
     const cash = parseCurrency(document.getElementById('sale-mix-cash')?.value) || 0;
     const transfer = parseCurrency(document.getElementById('sale-mix-transfer')?.value) || 0;
     const credit = parseCurrency(document.getElementById('sale-mix-credit')?.value) || 0;
@@ -17675,7 +17723,7 @@ function submitNewSale(event) {
     harvestAllocations,
     product,
     quantityKg,
-    unitPrice,
+    unitPrice: effectiveUnitPrice,
     productionCostPerKg: costPerKg,
     totalAmount,
     totalCost,
@@ -17817,14 +17865,30 @@ function onEditSalePaymentMethodChange(preserveStatus = false) {
   const method = document.getElementById('edit-sale-payment-method')?.value || 'contado';
   const statusEl = document.getElementById('edit-sale-payment-status');
   const mixBox = document.getElementById('edit-sale-mixed-payment-box');
+  const priceInput = document.getElementById('edit-sale-price-per-kg');
 
-  if (method === 'mixto') {
-    if (mixBox) mixBox.classList.remove('hidden');
-    updateEditSaleMixedPaymentPreview();
-  } else {
+  if (method === 'cortesia') {
     if (mixBox) mixBox.classList.add('hidden');
-    if (statusEl && !preserveStatus) {
-      statusEl.value = (method === 'credito') ? 'pendiente' : 'pagado';
+    if (priceInput && !preserveStatus) {
+      const cur = parseCurrency(priceInput.value) || 0;
+      if (cur > 0) priceInput.dataset.prevPrice = priceInput.value;
+      priceInput.value = '$ 0';
+    }
+    if (statusEl) statusEl.value = 'cortesia';
+    calculateEditSaleFinancials();
+  } else {
+    if (priceInput && !preserveStatus && parseCurrency(priceInput.value) === 0 && priceInput.dataset.prevPrice) {
+      priceInput.value = priceInput.dataset.prevPrice;
+      delete priceInput.dataset.prevPrice;
+    }
+    if (method === 'mixto') {
+      if (mixBox) mixBox.classList.remove('hidden');
+      updateEditSaleMixedPaymentPreview();
+    } else {
+      if (mixBox) mixBox.classList.add('hidden');
+      if (statusEl && !preserveStatus) {
+        statusEl.value = (method === 'credito') ? 'pendiente' : 'pagado';
+      }
     }
   }
   onEditSalePaymentStatusChange();
@@ -17959,12 +18023,15 @@ function submitEditSale(event) {
   let paymentStatus = document.getElementById('edit-sale-payment-status').value || 'pagado';
   const notes = document.getElementById('edit-sale-notes').value.trim();
 
-  if (quantityKg <= 0 || unitPrice <= 0) {
+  const isCourtesy = (paymentMethod === 'cortesia' || paymentStatus === 'cortesia');
+  const effectiveUnitPrice = isCourtesy ? 0 : unitPrice;
+
+  if (quantityKg <= 0 || (!isCourtesy && effectiveUnitPrice <= 0)) {
     showNotification('Por favor ingrese kilos y precio de venta válidos.', 'warning');
     return;
   }
 
-  const totalAmount = Math.round(quantityKg * unitPrice);
+  const totalAmount = isCourtesy ? 0 : Math.round(quantityKg * effectiveUnitPrice);
   const totalCost = Math.round(quantityKg * costPerKg);
   const grossProfit = totalAmount - totalCost;
   const profitMarginPct = totalAmount > 0 ? Math.round(((grossProfit / totalAmount) * 100) * 10) / 10 : 0;
@@ -17977,7 +18044,10 @@ function submitEditSale(event) {
   let initialPaidMethod = sale.initialPaidMethod || '';
   let creditAmount = 0;
 
-  if (paymentMethod === 'mixto') {
+  if (isCourtesy) {
+    initialPaidAmount = 0;
+    creditAmount = 0;
+  } else if (paymentMethod === 'mixto') {
     const cash = parseCurrency(document.getElementById('edit-sale-mix-cash')?.value) || 0;
     const transfer = parseCurrency(document.getElementById('edit-sale-mix-transfer')?.value) || 0;
     const credit = parseCurrency(document.getElementById('edit-sale-mix-credit')?.value) || 0;
@@ -18014,9 +18084,9 @@ function submitEditSale(event) {
     creditAmount = 0;
   }
 
-  const paidAmount = Math.min(totalAmount, Math.round(initialPaidAmount + abonosSum));
-  const pendingBalance = Math.max(0, totalAmount - paidAmount);
-  paymentStatus = pendingBalance <= 0 ? 'pagado' : (paidAmount > 0 ? 'parcial' : 'pendiente');
+  const paidAmount = isCourtesy ? 0 : Math.min(totalAmount, Math.round(initialPaidAmount + abonosSum));
+  const pendingBalance = isCourtesy ? 0 : Math.max(0, totalAmount - paidAmount);
+  paymentStatus = isCourtesy ? 'cortesia' : (pendingBalance <= 0 ? 'pagado' : (paidAmount > 0 ? 'parcial' : 'pendiente'));
 
   ensureClientInCatalog(clientName, { preferredSpecies: product });
 
@@ -18027,7 +18097,7 @@ function submitEditSale(event) {
   sale.harvestAllocations = !harvestId ? buildFreeSaleHarvestAllocations(quantityKg, sale.id) : [];
   sale.product = product;
   sale.quantityKg = quantityKg;
-  sale.unitPrice = unitPrice;
+  sale.unitPrice = effectiveUnitPrice;
   sale.productionCostPerKg = costPerKg;
   sale.totalAmount = totalAmount;
   sale.totalCost = totalCost;
@@ -18335,7 +18405,7 @@ function openSaleDetailModal(saleId) {
             <div>
               <span class="text-[10px] font-bold ${fin.pendingBalance > 0 ? 'text-amber-800' : 'text-teal-800'} uppercase block">Total Facturado</span>
               <span class="text-xs ${fin.pendingBalance > 0 ? 'text-amber-700' : 'text-teal-600'} font-semibold">
-                ${fin.status === 'pagado' ? 'Comprobante Cancelado al 100%' : fin.status === 'parcial' ? 'Pago Parcial — Con Saldo por Cobrar' : 'Pendiente por Cobrar (Crédito)'}
+                ${fin.status === 'cortesia' ? 'Entrega por Cortesía / Obsequio (Sin Cobro)' : fin.status === 'pagado' ? 'Comprobante Cancelado al 100%' : fin.status === 'parcial' ? 'Pago Parcial — Con Saldo por Cobrar' : 'Pendiente por Cobrar (Crédito)'}
               </span>
             </div>
             <div class="text-right">
