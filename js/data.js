@@ -216,6 +216,7 @@ const DEFAULT_DATA = {
 
   densityRecords: [],
   medications: [],
+  mortalities: [],
 
   purchases: [
     {
@@ -4374,7 +4375,8 @@ const COMPANY_COLLECTION_MODULES = [
   'clients',
   'equipment',
   'maintenanceLogs',
-  'waterQuality'
+  'waterQuality',
+  'mortalities'
 ];
 const GLOBAL_SYSTEM_KEYS = [
   'users',
@@ -4419,7 +4421,8 @@ class PiscicolaStorage {
            (Array.isArray(store.sales) ? store.sales.length : 0) +
            (Array.isArray(store.harvests) ? store.harvests.length : 0) +
            (Array.isArray(store.suppliers) ? store.suppliers.length : 0) +
-           (Array.isArray(store.feedings) ? store.feedings.length : 0);
+           (Array.isArray(store.feedings) ? store.feedings.length : 0) +
+           (Array.isArray(store.mortalities) ? store.mortalities.length : 0);
   }
 
   static normalizePondAndGeoNames(unitsList) {
@@ -5077,7 +5080,8 @@ class PiscicolaStorage {
           clients: parsed.clients || [],
           equipment: parsed.equipment || [],
           maintenanceLogs: parsed.maintenanceLogs || [],
-          waterQuality: parsed.waterQuality || []
+          waterQuality: parsed.waterQuality || [],
+          mortalities: parsed.mortalities || []
         };
         parsed.companyStores[targetCompanyId] = legacyStore;
       }

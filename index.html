@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS: Local high-reliability bundle with CDN fallback -->
-  <script src="js/tailwind.js?v=1.0.21"></script>
+  <script src="js/tailwind.js?v=1.0.22"></script>
   <script>
     if (typeof tailwind === 'undefined') {
       document.write('<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>');
@@ -66,7 +66,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
 
   <!-- Custom styles -->
-  <link rel="stylesheet" href="css/styles.css?v=1.0.21">
+  <link rel="stylesheet" href="css/styles.css?v=1.0.22">
   <!-- Google reCAPTCHA v3 (Invisible) -->
   <script src="https://www.google.com/recaptcha/api.js?render=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"></script>
   <style>
@@ -325,6 +325,12 @@
         <a href="#" data-tab="sanidad" class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-800 hover:text-white transition">
           <i class="fa-solid fa-notes-medical w-4 text-center text-rose-400"></i>
           <span>Sanidad y Medicamentos</span>
+        </a>
+
+        <a href="#" data-tab="mortalidades" onclick="switchTab('mortalidades'); return false;" class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-800 hover:text-white transition">
+          <i class="fa-solid fa-heart-crack w-4 text-center text-rose-500"></i>
+          <span class="flex-1 font-semibold">Control de Mortalidades</span>
+          <span id="sidebar-mortalities-count" class="bg-rose-500/20 text-rose-300 text-[10px] px-1.5 py-0.5 rounded font-bold">0</span>
         </a>
 
         <a href="#" data-tab="cosechas" onclick="switchTab('cosechas'); return false;" class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-800 hover:text-white transition">
@@ -3989,6 +3995,168 @@
     </div>
   </div>
 
+  <!-- 14.5. MODAL: REGISTRAR MORTALIDAD EN ESTANQUE / GEOMEMBRANA -->
+  <div id="modal-new-mortality" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-100 max-h-[92vh] flex flex-col">
+      <div class="bg-gradient-to-r from-rose-700 via-red-700 to-rose-800 p-5 text-white flex items-center justify-between shrink-0 shadow-md">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-white text-lg font-black shadow-inner">
+            <i class="fa-solid fa-heart-crack"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base leading-tight">Registrar Mortalidad de Peces</h3>
+            <p class="text-xs text-rose-100">Descuenta automáticamente de la población viva y biomasa del estanque/geomembrana</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-new-mortality')" class="text-white/80 hover:text-white text-xl cursor-pointer transition"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form id="form-add-mortality" onsubmit="submitNewMortality(event)" class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Estanque o Geomembrana *</label>
+            <select id="mort-unit-id" onchange="onMortalityUnitSelectChange(this.value)" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" required></select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Fecha del Registro *</label>
+            <input type="date" id="mort-date" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold" required>
+          </div>
+        </div>
+
+        <!-- Banner dinámico del lote activo -->
+        <div id="mort-batch-info-banner" class="hidden bg-rose-50/70 p-3.5 rounded-2xl border border-rose-200 space-y-1.5">
+          <!-- Inyectado dinámicamente -->
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-rose-800 mb-1">Cantidad de Peces Muertos *</label>
+            <input type="number" min="1" step="1" id="mort-quantity" oninput="updateMortalityImpactPreview()" class="w-full p-2.5 bg-white border-2 border-rose-400 rounded-xl font-black text-rose-700 text-sm" placeholder="Ej: 15" required>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Peso Promedio Estimado (g)</label>
+            <input type="number" step="any" min="0" id="mort-avg-weight" oninput="updateMortalityImpactPreview()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800" placeholder="Ej: 120">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Biomasa Perdida Est.</label>
+            <div id="mort-lost-biomass-preview" class="w-full p-2.5 bg-slate-100 border border-slate-200 rounded-xl font-black text-slate-800 text-center">0,0 kg</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Causa Probable / Motivo *</label>
+            <select id="mort-cause" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800" required>
+              <option value="Bajo Oxígeno / Hipoxia">Bajo Oxígeno / Hipoxia</option>
+              <option value="Enfermedad / Bacterias / Hongos">Enfermedad / Bacterias / Hongos</option>
+              <option value="Estrés por Manejo / Traslado">Estrés por Manejo / Traslado</option>
+              <option value="Calidad del Agua (pH / Amonio / Temp)">Calidad del Agua (pH / Amonio / Temp)</option>
+              <option value="Depredadores (Aves / Otros)">Depredadores (Aves / Otros)</option>
+              <option value="Adaptación Post-Siembra">Adaptación Post-Siembra</option>
+              <option value="Causa Natural / Desconocida">Causa Natural / Desconocida</option>
+              <option value="Otra Causa">Otra Causa</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Responsable / Operario</label>
+            <input type="text" id="mort-responsible" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold" placeholder="Ej: Operario de turno">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Observaciones / Acciones Correctivas</label>
+          <textarea id="mort-notes" rows="2" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl" placeholder="Ej: Se realizó recambio de agua, encendido de aireadores, retiro y disposición sanitaria..."></textarea>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-new-mortality')" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer transition">Cancelar</button>
+          <button type="submit" class="px-6 py-2.5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white rounded-xl font-black shadow-md shadow-rose-600/20 flex items-center gap-2 cursor-pointer transition">
+            <i class="fa-solid fa-floppy-disk"></i> Registrar y Descontar del Estanque
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 14.6. MODAL: EDITAR REGISTRO DE MORTALIDAD -->
+  <div id="modal-edit-mortality" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden border border-slate-100 max-h-[92vh] flex flex-col">
+      <div class="bg-gradient-to-r from-amber-600 via-orange-600 to-rose-700 p-5 text-white flex items-center justify-between shrink-0 shadow-md">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-white text-lg font-black shadow-inner">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base leading-tight flex items-center gap-2">
+              <span>Editar Registro de Mortalidad</span>
+              <span id="edit-mort-badge" class="px-2 py-0.5 rounded-full text-[10px] bg-white/25 text-white font-mono font-bold"></span>
+            </h3>
+            <p class="text-xs text-amber-100">Recalcula automáticamente la población viva del estanque</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-edit-mortality')" class="text-white/80 hover:text-white text-xl cursor-pointer transition"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <form id="form-edit-mortality" onsubmit="submitEditMortality(event)" class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4 text-xs">
+        <input type="hidden" id="edit-mort-id">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Estanque / Geomembrana</label>
+            <input type="text" id="edit-mort-unit-label" class="w-full p-2.5 bg-slate-100 border border-slate-200 rounded-xl font-bold text-slate-600" readonly>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Fecha *</label>
+            <input type="date" id="edit-mort-date" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold" required>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-rose-800 mb-1">Cantidad de Peces Muertos *</label>
+            <input type="number" min="1" step="1" id="edit-mort-quantity" class="w-full p-2.5 bg-white border-2 border-rose-400 rounded-xl font-black text-rose-700 text-sm" required>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Peso Promedio Estimado (g)</label>
+            <input type="number" step="any" min="0" id="edit-mort-avg-weight" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Causa Probable *</label>
+            <select id="edit-mort-cause" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800" required>
+              <option value="Bajo Oxígeno / Hipoxia">Bajo Oxígeno / Hipoxia</option>
+              <option value="Enfermedad / Bacterias / Hongos">Enfermedad / Bacterias / Hongos</option>
+              <option value="Estrés por Manejo / Traslado">Estrés por Manejo / Traslado</option>
+              <option value="Calidad del Agua (pH / Amonio / Temp)">Calidad del Agua (pH / Amonio / Temp)</option>
+              <option value="Depredadores (Aves / Otros)">Depredadores (Aves / Otros)</option>
+              <option value="Adaptación Post-Siembra">Adaptación Post-Siembra</option>
+              <option value="Causa Natural / Desconocida">Causa Natural / Desconocida</option>
+              <option value="Otra Causa">Otra Causa</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Responsable / Operario</label>
+            <input type="text" id="edit-mort-responsible" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Observaciones</label>
+          <textarea id="edit-mort-notes" rows="2" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"></textarea>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('modal-edit-mortality')" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer transition">Cancelar</button>
+          <button type="submit" class="px-6 py-2.5 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white rounded-xl font-black shadow-md flex items-center gap-2 cursor-pointer transition">
+            <i class="fa-solid fa-floppy-disk"></i> Guardar Cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 15. MODAL: REGISTRAR NUEVO PROVEEDOR EN CATÁLOGO -->
   <div id="modal-new-supplier" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-100 max-h-[92vh] flex flex-col">
@@ -5432,7 +5600,7 @@
   <datalist id="purchase-inventory-datalist"></datalist>
 
   <!-- Application scripts with cache busting -->
-  <script src="js/data.js?v=1.0.21"></script>
-  <script src="js/app.js?v=1.0.21"></script>
+  <script src="js/data.js?v=1.0.22"></script>
+  <script src="js/app.js?v=1.0.22"></script>
 </body>
 </html>

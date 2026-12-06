@@ -902,6 +902,11 @@ function updateLayoutForActiveTab() {
     salesCountBadge.innerText = (appData.sales || []).length;
   }
 
+  const mortalitiesCountBadge = document.getElementById('sidebar-mortalities-count');
+  if (mortalitiesCountBadge) {
+    mortalitiesCountBadge.innerText = (appData.mortalities || []).length;
+  }
+
   const catalogoBadge = document.getElementById('sidebar-catalogo-count');
   if (catalogoBadge) {
     const totalCatalogo = (appData.inventory || []).length + (appData.suppliers || []).length + (appData.clients || []).length + (appData.employees || []).length;
@@ -1154,6 +1159,9 @@ function renderApp() {
       break;
     case 'sanidad':
       renderSanidad();
+      break;
+    case 'mortalidades':
+      renderMortalidades();
       break;
     case 'inventario':
       renderInventario();
@@ -4495,8 +4503,11 @@ function renderUnitDetailedCard(unit) {
               </div>
             </div>
 
-            <div class="mt-2 text-[11px] text-slate-500 flex items-center justify-between">
+            <div class="mt-2 text-[11px] text-slate-500 flex items-center justify-between gap-2 flex-wrap">
               <span>Densidad: <strong class="text-slate-700">${m.densityText}</strong></span>
+              <span class="${(m.batch.totalMortality || 0) > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600 font-semibold'}">
+                <i class="fa-solid fa-heart-crack text-[10px] mr-0.5"></i>Mort: ${formatNumber(m.batch.totalMortality || 0, 0)} (${m.batch.initialQuantity > 0 ? (((m.batch.totalMortality || 0) / m.batch.initialQuantity) * 100).toFixed(1) : '0.0'}%)
+              </span>
             </div>
 
             <!-- Gráfico Evolución de Peso en Detalle -->
@@ -4533,6 +4544,9 @@ function renderUnitDetailedCard(unit) {
         ${m.hasBatch ? `
           <button onclick="openTransferModal('${unit.id}')" class="py-2 px-2.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center justify-center gap-1 cursor-pointer" title="Trasladar peces de esta unidad">
             <i class="fa-solid fa-arrows-turn-to-dots"></i> Trasladar
+          </button>
+          <button onclick="openNewMortalityModal('${unit.id}')" class="py-2 px-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center justify-center gap-1 cursor-pointer" title="Registrar mortalidad en esta unidad">
+            <i class="fa-solid fa-heart-crack"></i>
           </button>
           <button onclick="openQuickFeedUnit('${unit.id}')" class="py-2 px-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center justify-center gap-1 cursor-pointer" title="Alimentar esta unidad">
             <i class="fa-solid fa-utensils"></i>
@@ -4586,10 +4600,11 @@ function openUnitDetail(unitId) {
     </div>
   `;
 
-  // Filter specific feeds, biometries, medications, and transfers for this unit
+  // Filter specific feeds, biometries, medications, mortalities, and transfers for this unit
   const unitFeedings = appData.feedings.filter(f => f.unitId === unit.id);
   const unitBiometries = appData.biometries.filter(b => b.unitId === unit.id);
   const unitMedications = appData.medications.filter(m => m.unitId === unit.id);
+  const unitMortalities = (appData.mortalities || []).filter(mt => mt.unitId === unit.id);
   const unitTransfers = (appData.transfers || []).filter(t => t.originUnitId === unit.id || t.destUnitId === unit.id);
 
   let html = `
@@ -4629,6 +4644,9 @@ function openUnitDetail(unitId) {
                 <button onclick="closeModal('modal-unit-detail'); openEditBatchModal('${m.batch.id}')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs cursor-pointer" title="Editar datos del lote">
                   <i class="fa-solid fa-pen-to-square"></i> Editar Siembra
                 </button>
+                <button onclick="closeModal('modal-unit-detail'); openNewMortalityModal('${unit.id}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs cursor-pointer" title="Registrar mortalidad en esta unidad">
+                  <i class="fa-solid fa-heart-crack"></i> + Mortalidad
+                </button>
                 <button onclick="closeModal('modal-unit-detail'); openNewHarvestModal('${unit.id}', '${m.batch.id}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-2xs cursor-pointer" title="Cosechar este lote y calcular costo por kilo">
                   <i class="fa-solid fa-basket-shopping"></i> Cosechar
                 </button>
@@ -4643,6 +4661,9 @@ function openUnitDetail(unitId) {
             <div>
               <span class="text-slate-500">Cantidad Inicial / Actual:</span>
               <div class="font-bold text-slate-800">${formatNumber(m.batch.initialQuantity, 0)} / ${formatNumber(m.fishCount, 0)} peces</div>
+              <div class="text-[11px] ${(m.batch.totalMortality || 0) > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600 font-semibold'} mt-0.5">
+                <i class="fa-solid fa-heart-crack text-[9px] mr-0.5"></i>Mortalidad: ${formatNumber(m.batch.totalMortality || 0, 0)} (${m.batch.initialQuantity > 0 ? (((m.batch.totalMortality || 0) / m.batch.initialQuantity) * 100).toFixed(1) : '0.0'}%)
+              </div>
             </div>
             <div>
               <span class="text-slate-500">Peso Inicial / Actual:</span>
@@ -4682,12 +4703,13 @@ function openUnitDetail(unitId) {
         </div>
       `}
 
-      <!-- Tabs Inside Unit Detail: Biometrías, Alimentación, Sanidad, Traslados -->
+      <!-- Tabs Inside Unit Detail: Biometrías, Alimentación, Sanidad, Mortalidades, Traslados -->
       <div>
-        <div class="flex border-b border-slate-200 gap-4 text-xs font-bold text-slate-500 overflow-x-auto">
+        <div class="flex flex-wrap border-b border-slate-200 gap-x-4 gap-y-2 text-xs font-bold text-slate-500">
           <button onclick="switchUnitDetailTab('bio')" id="tab-btn-bio" class="pb-2 text-sky-600 border-b-2 border-sky-600 cursor-pointer">Biometrías (${unitBiometries.length})</button>
           <button onclick="switchUnitDetailTab('feed')" id="tab-btn-feed" class="pb-2 hover:text-sky-600 cursor-pointer">Alimentación (${unitFeedings.length})</button>
           <button onclick="switchUnitDetailTab('med')" id="tab-btn-med" class="pb-2 hover:text-sky-600 cursor-pointer">Tratamientos (${unitMedications.length})</button>
+          <button onclick="switchUnitDetailTab('mort')" id="tab-btn-mort" class="pb-2 hover:text-rose-600 cursor-pointer">Mortalidades (${unitMortalities.length})</button>
           <button onclick="switchUnitDetailTab('transfers')" id="tab-btn-transfers" class="pb-2 hover:text-sky-600 cursor-pointer">Traslados (${unitTransfers.length})</button>
         </div>
 
@@ -4795,6 +4817,68 @@ function openUnitDetail(unitId) {
           `}
         </div>
 
+        <!-- Panel Mortalidades -->
+        <div id="unit-tab-mort" class="pt-4 space-y-3 hidden">
+          ${(() => {
+            const sortedUnitMorts = unitMortalities.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.recordedAt || '').localeCompare(a.recordedAt || ''));
+            const totalDeadUnit = sortedUnitMorts.reduce((s, r) => s + (parseInt(r.quantity, 10) || 0), 0);
+            const totalLostBioUnit = sortedUnitMorts.reduce((s, r) => s + (parseFloat(r.estimatedLostBiomassKg) || 0), 0);
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 bg-rose-50/70 border border-rose-200 rounded-xl px-3.5 py-2.5 text-xs">
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="font-bold text-rose-800"><i class="fa-solid fa-heart-crack mr-1"></i>Total descontado: ${formatNumber(totalDeadUnit, 0)} peces</span>
+                  <span class="text-slate-600">Biomasa perdida est.: <strong class="text-slate-800">${formatNumber(totalLostBioUnit, 2)} kg</strong></span>
+                </div>
+                ${isMasterUser() && m.hasBatch ? `
+                  <button onclick="closeModal('modal-unit-detail'); openNewMortalityModal('${unit.id}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer">
+                    <i class="fa-solid fa-plus"></i> Registrar Mortalidad
+                  </button>
+                ` : ''}
+              </div>
+              ${sortedUnitMorts.length > 0 ? `
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-xs border border-slate-100 rounded-lg">
+                    <thead class="bg-slate-100 text-slate-600 font-bold uppercase text-[10px]">
+                      <tr>
+                        <th class="p-2.5">Fecha</th>
+                        <th class="p-2.5">Lote</th>
+                        <th class="p-2.5 text-right">Cantidad</th>
+                        <th class="p-2.5 text-right">Biomasa Perd.</th>
+                        <th class="p-2.5">Causa</th>
+                        <th class="p-2.5">Responsable / Notas</th>
+                        ${isMasterUser() ? '<th class="p-2.5 text-center">Acciones</th>' : ''}
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${sortedUnitMorts.map(mt => `
+                        <tr class="hover:bg-rose-50/30">
+                          <td class="p-2.5 font-semibold whitespace-nowrap">${formatDate(mt.date)}</td>
+                          <td class="p-2.5 font-mono text-[11px] text-slate-600">${mt.batchId || '-'}</td>
+                          <td class="p-2.5 text-right font-black text-rose-700">-${formatNumber(mt.quantity, 0)} peces</td>
+                          <td class="p-2.5 text-right font-semibold text-slate-700">${formatNumber(mt.estimatedLostBiomassKg || 0, 2)} kg</td>
+                          <td class="p-2.5"><span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">${escapeHtml(mt.cause || 'Sin especificar')}</span></td>
+                          <td class="p-2.5 text-slate-600">
+                            ${mt.responsible ? `<span class="font-semibold text-slate-700">${escapeHtml(mt.responsible)}</span>` : ''}
+                            ${mt.notes ? `<span class="block text-[11px] text-slate-500">${escapeHtml(mt.notes)}</span>` : (!mt.responsible ? '-' : '')}
+                          </td>
+                          ${isMasterUser() ? `
+                            <td class="p-2.5 text-center whitespace-nowrap">
+                              <button onclick="closeModal('modal-unit-detail'); openEditMortalityModal('${mt.id}')" class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg cursor-pointer" title="Editar mortalidad"><i class="fa-solid fa-pen-to-square"></i></button>
+                              <button onclick="deleteMortalityRecord('${mt.id}', '${unit.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer" title="Eliminar y restaurar peces"><i class="fa-solid fa-trash-can"></i></button>
+                            </td>
+                          ` : ''}
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              ` : `
+                <p class="text-xs text-slate-400 py-3">Sin mortalidades registradas en esta unidad.</p>
+              `}
+            `;
+          })()}
+        </div>
+
         <!-- Panel Traslados -->
         <div id="unit-tab-transfers" class="pt-4 space-y-3 hidden">
           ${unitTransfers.length > 0 ? `
@@ -4851,16 +4935,20 @@ function openUnitDetail(unitId) {
 }
 
 function switchUnitDetailTab(tab) {
-  const tabs = ['bio', 'feed', 'med', 'transfers'];
+  const tabs = ['bio', 'feed', 'med', 'mort', 'transfers'];
   tabs.forEach(t => {
     const btn = document.getElementById(`tab-btn-${t}`);
     const panel = document.getElementById(`unit-tab-${t}`);
     if (btn && panel) {
       if (t === tab) {
-        btn.className = "pb-2 text-sky-600 border-b-2 border-sky-600 cursor-pointer font-bold";
+        btn.className = t === 'mort'
+          ? "pb-2 text-rose-600 border-b-2 border-rose-600 cursor-pointer font-bold"
+          : "pb-2 text-sky-600 border-b-2 border-sky-600 cursor-pointer font-bold";
         panel.classList.remove('hidden');
       } else {
-        btn.className = "pb-2 hover:text-sky-600 text-slate-500 cursor-pointer";
+        btn.className = t === 'mort'
+          ? "pb-2 hover:text-rose-600 text-slate-500 cursor-pointer"
+          : "pb-2 hover:text-sky-600 text-slate-500 cursor-pointer";
         panel.classList.add('hidden');
       }
     }
@@ -8713,6 +8801,812 @@ function deleteMedicationRecord(medId) {
   PiscicolaStorage.save(appData);
   showNotification(`Tratamiento ${med.id} eliminado correctamente.`, 'info');
   renderSanidad();
+}
+
+// ----------------------------------------------------
+// 6.4. CONTROL DE MORTALIDADES (DESCUENTO AUTOMÁTICO EN ESTANQUES Y GEOMEMBRANAS)
+// ----------------------------------------------------
+let mortalidadesSubTab = 'historial'; // 'historial' | 'unidades'
+let mortalidadesUnitFilter = 'todos';
+let mortalidadesCauseFilter = 'todos';
+let mortalidadesSearchTerm = '';
+
+function setMortalidadesSubTab(tab) {
+  mortalidadesSubTab = tab;
+  renderMortalidades();
+}
+
+function setMortalidadesUnitFilter(val) {
+  mortalidadesUnitFilter = val || 'todos';
+  renderMortalidades();
+}
+
+function setMortalidadesCauseFilter(val) {
+  mortalidadesCauseFilter = val || 'todos';
+  renderMortalidades();
+}
+
+function onMortalidadesSearchChange(val) {
+  mortalidadesSearchTerm = val || '';
+  renderMortalidades();
+  const input = document.getElementById('mortalidades-search-input');
+  if (input) {
+    input.focus();
+    input.setSelectionRange(mortalidadesSearchTerm.length, mortalidadesSearchTerm.length);
+  }
+}
+
+function resetMortalidadesFilters() {
+  mortalidadesUnitFilter = 'todos';
+  mortalidadesCauseFilter = 'todos';
+  mortalidadesSearchTerm = '';
+  renderMortalidades();
+}
+
+function applyMortalityDeltaToBatch(batch, deltaQty) {
+  if (!batch) return;
+  const delta = parseInt(deltaQty, 10) || 0;
+  const initQty = parseInt(batch.initialQuantity, 10) || 0;
+  const prevMortality = parseInt(batch.totalMortality, 10) || 0;
+  const prevCurrent = (batch.currentQuantity !== undefined && batch.currentQuantity !== null)
+    ? (parseInt(batch.currentQuantity, 10) || 0)
+    : Math.max(0, initQty - prevMortality);
+
+  batch.totalMortality = Math.max(0, prevMortality + delta);
+  batch.currentQuantity = Math.max(0, prevCurrent - delta);
+  batch.mortalityRatePct = initQty > 0
+    ? Math.round(((batch.totalMortality / initQty) * 100) * 10) / 10
+    : 0;
+
+  const avgWeight = parseFloat(batch.currentAvgWeightGrams || batch.initialWeightGrams || 0) || 0;
+  batch.currentBiomassKg = Math.round(((batch.currentQuantity * avgWeight) / 1000) * 10) / 10;
+}
+
+function syncMortalitiesAndBatchesToCompanyStore() {
+  if (appData.activeCompanyId && appData.companyStores && appData.companyStores[appData.activeCompanyId]) {
+    const store = appData.companyStores[appData.activeCompanyId];
+    store.mortalities = Array.isArray(appData.mortalities) ? appData.mortalities.map(m => ({ ...m })) : [];
+    store.batches = Array.isArray(appData.batches) ? appData.batches.map(b => ({ ...b })) : [];
+  }
+}
+
+function renderMortalidades() {
+  const container = document.getElementById('main-content');
+  if (!container) return;
+  if (!appData.mortalities) appData.mortalities = [];
+
+  const allMortalities = appData.mortalities.slice().sort((a, b) =>
+    (b.date || '').localeCompare(a.date || '') || (b.recordedAt || '').localeCompare(a.recordedAt || '')
+  );
+  const units = appData.units || [];
+  const activeBatches = (appData.batches || []).filter(b => b.status === 'activo');
+
+  // KPIs
+  const totalDeadAll = allMortalities.reduce((sum, r) => sum + (parseInt(r.quantity, 10) || 0), 0);
+  const totalLostBiomassKg = allMortalities.reduce((sum, r) => sum + (parseFloat(r.estimatedLostBiomassKg) || 0), 0);
+
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).toISOString().slice(0, 10);
+  const recentMorts = allMortalities.filter(r => (r.date || '') >= sevenDaysAgo);
+  const deadLast7Days = recentMorts.reduce((sum, r) => sum + (parseInt(r.quantity, 10) || 0), 0);
+
+  const totalActiveStocked = activeBatches.reduce((sum, b) => sum + (parseInt(b.initialQuantity, 10) || 0), 0);
+  const totalActiveBatchMortality = activeBatches.reduce((sum, b) => sum + (parseInt(b.totalMortality, 10) || 0), 0);
+  const activeMortalityRatePct = totalActiveStocked > 0
+    ? ((totalActiveBatchMortality / totalActiveStocked) * 100).toFixed(2)
+    : '0.00';
+
+  // Top affected unit
+  const deadByUnit = {};
+  allMortalities.forEach(r => {
+    const key = r.unitId || 'SIN-UNIDAD';
+    if (!deadByUnit[key]) {
+      const u = units.find(un => un.id === key);
+      deadByUnit[key] = {
+        unitId: key,
+        unitName: r.unitName || (u ? u.name : key),
+        qty: 0
+      };
+    }
+    deadByUnit[key].qty += (parseInt(r.quantity, 10) || 0);
+  });
+  const topAffectedUnit = Object.values(deadByUnit).sort((a, b) => b.qty - a.qty)[0] || null;
+
+  // Unique causes for filter
+  const uniqueCauses = Array.from(new Set(allMortalities.map(r => r.cause).filter(Boolean))).sort();
+
+  // Filtered mortalities for Historial tab
+  const q = mortalidadesSearchTerm.trim().toLowerCase();
+  const filteredMorts = allMortalities.filter(r => {
+    if (mortalidadesUnitFilter !== 'todos' && r.unitId !== mortalidadesUnitFilter) return false;
+    if (mortalidadesCauseFilter !== 'todos' && r.cause !== mortalidadesCauseFilter) return false;
+    if (q) {
+      const hay = `${r.id || ''} ${r.unitName || ''} ${r.unitId || ''} ${r.batchId || ''} ${r.species || ''} ${r.cause || ''} ${r.responsible || ''} ${r.notes || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const filteredDeadSum = filteredMorts.reduce((s, r) => s + (parseInt(r.quantity, 10) || 0), 0);
+  const filteredLostBioSum = filteredMorts.reduce((s, r) => s + (parseFloat(r.estimatedLostBiomassKg) || 0), 0);
+
+  // Build unit rows for "Detalle por Estanque y Geomembrana"
+  const unitDetailRows = units.map(u => {
+    const m = getUnitMetrics(u);
+    const unitRecs = allMortalities.filter(r => r.unitId === u.id);
+    const activeBatchRecs = m.hasBatch ? unitRecs.filter(r => !r.batchId || r.batchId === m.batch.id) : unitRecs;
+    const registeredDead = activeBatchRecs.reduce((s, r) => s + (parseInt(r.quantity, 10) || 0), 0);
+    const totalDead = m.hasBatch ? Math.max(parseInt(m.batch.totalMortality, 10) || 0, registeredDead) : registeredDead;
+    const lostBio = activeBatchRecs.reduce((s, r) => s + (parseFloat(r.estimatedLostBiomassKg) || 0), 0);
+
+    const causeCounts = {};
+    activeBatchRecs.forEach(r => {
+      const c = r.cause || 'Sin especificar';
+      causeCounts[c] = (causeCounts[c] || 0) + (parseInt(r.quantity, 10) || 0);
+    });
+    const topCauseEntry = Object.entries(causeCounts).sort((a, b) => b[1] - a[1])[0];
+    const lastReport = activeBatchRecs[0] || null;
+
+    const initFish = m.hasBatch ? (parseInt(m.batch.initialQuantity, 10) || 0) : 0;
+    const livingFish = m.hasBatch ? m.fishCount : 0;
+    const mortPct = initFish > 0 ? ((totalDead / initFish) * 100) : 0;
+    const survivalPct = initFish > 0 ? Math.max(0, Math.min(100, (livingFish / initFish) * 100)) : 0;
+
+    return {
+      unit: u,
+      metrics: m,
+      initFish,
+      totalDead,
+      livingFish,
+      mortPct,
+      survivalPct,
+      lostBio,
+      reportsCount: activeBatchRecs.length,
+      topCause: topCauseEntry ? topCauseEntry[0] : '-',
+      lastReportDate: lastReport ? lastReport.date : null
+    };
+  }).sort((a, b) => {
+    if (a.metrics.hasBatch !== b.metrics.hasBatch) return a.metrics.hasBatch ? -1 : 1;
+    if (b.totalDead !== a.totalDead) return b.totalDead - a.totalDead;
+    return (a.unit.name || '').localeCompare(b.unit.name || '', 'es');
+  });
+
+  const activeUnitsCount = unitDetailRows.filter(r => r.metrics.hasBatch).length;
+
+  const html = `
+    <div class="space-y-6">
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-base">
+              <i class="fa-solid fa-heart-crack"></i>
+            </span>
+            Control de Mortalidades
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">Registro diario de bajas con descuento automático en la población y biomasa de cada estanque y geomembrana</p>
+        </div>
+        ${isMasterUser() ? `
+          <button onclick="openNewMortalityModal()" class="px-4 py-2.5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white rounded-xl text-xs font-black shadow-md shadow-rose-600/20 flex items-center justify-center gap-2 cursor-pointer transition shrink-0">
+            <i class="fa-solid fa-plus"></i> Registrar Mortalidad
+          </button>
+        ` : ''}
+      </div>
+
+      <!-- 4 KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-fish-fins"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Mortalidad Acumulada</p>
+            <p class="text-xl font-black text-rose-700 leading-tight">${formatNumber(totalDeadAll, 0)} <span class="text-xs font-bold text-slate-500">peces</span></p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Tasa lotes activos: <strong class="text-rose-600">${activeMortalityRatePct}%</strong></p>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-calendar-week"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Últimos 7 Días</p>
+            <p class="text-xl font-black text-amber-700 leading-tight">${formatNumber(deadLast7Days, 0)} <span class="text-xs font-bold text-slate-500">peces</span></p>
+            <p class="text-[11px] text-slate-500 mt-0.5">${recentMorts.length} ${recentMorts.length === 1 ? 'reporte reciente' : 'reportes recientes'}</p>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-weight-scale"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Biomasa Perdida Est.</p>
+            <p class="text-xl font-black text-slate-900 leading-tight">${formatNumber(totalLostBiomassKg, 2)} <span class="text-xs font-bold text-slate-500">kg</span></p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Calculado según peso promedio</p>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Mayor Incidencia</p>
+            <p class="text-base font-black text-slate-900 truncate leading-tight">${topAffectedUnit ? escapeHtml(topAffectedUnit.unitName) : 'Sin registros'}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">${topAffectedUnit ? `${formatNumber(topAffectedUnit.qty, 0)} peces reportados` : 'Todas las unidades sin novedades'}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Card with Sub-Tabs (No Horizontal Scrollbar) -->
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setMortalidadesSubTab('historial')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${mortalidadesSubTab === 'historial' ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}">
+              <i class="fa-solid fa-list-ul"></i>
+              <span>Historial de Mortalidades</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${mortalidadesSubTab === 'historial' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'}">${allMortalities.length}</span>
+            </button>
+            <button onclick="setMortalidadesSubTab('unidades')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${mortalidadesSubTab === 'unidades' ? 'bg-rose-700 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-rose-50 hover:text-rose-700'}">
+              <i class="fa-solid fa-water"></i>
+              <span>Detalle por Estanque y Geomembrana</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${mortalidadesSubTab === 'unidades' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'}">${activeUnitsCount} activos</span>
+            </button>
+          </div>
+        </div>
+
+        ${mortalidadesSubTab === 'historial' ? `
+          <!-- Filters Bar -->
+          <div class="p-4 border-b border-slate-100 bg-white flex flex-wrap items-center gap-2.5 text-xs">
+            <div class="relative flex-1 min-w-[200px]">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="mortalidades-search-input" type="text" value="${escapeHtml(mortalidadesSearchTerm)}" oninput="onMortalidadesSearchChange(this.value)" placeholder="Buscar por estanque, lote, causa, operario o nota..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:border-rose-400 focus:outline-none">
+            </div>
+            <select onchange="setMortalidadesUnitFilter(this.value)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700">
+              <option value="todos" ${mortalidadesUnitFilter === 'todos' ? 'selected' : ''}>Todos los Estanques / Geomembranas</option>
+              ${units.map(u => `<option value="${u.id}" ${mortalidadesUnitFilter === u.id ? 'selected' : ''}>${escapeHtml(u.name)} (${u.type === 'geomembrana' ? 'Geomembrana' : 'Estanque'})</option>`).join('')}
+            </select>
+            <select onchange="setMortalidadesCauseFilter(this.value)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700">
+              <option value="todos" ${mortalidadesCauseFilter === 'todos' ? 'selected' : ''}>Todas las Causas</option>
+              ${uniqueCauses.map(c => `<option value="${escapeHtml(c)}" ${mortalidadesCauseFilter === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            </select>
+            ${(mortalidadesUnitFilter !== 'todos' || mortalidadesCauseFilter !== 'todos' || mortalidadesSearchTerm) ? `
+              <button onclick="resetMortalidadesFilters()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer transition">
+                <i class="fa-solid fa-rotate-left mr-1"></i> Limpiar
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Historial Table -->
+          ${filteredMorts.length > 0 ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-100">
+                  <tr>
+                    <th class="p-3.5">Fecha / ID</th>
+                    <th class="p-3.5">Estanque / Geomembrana</th>
+                    <th class="p-3.5 text-right">Peces Descontados</th>
+                    <th class="p-3.5 text-right">Biomasa Perdida</th>
+                    <th class="p-3.5">Causa Probable</th>
+                    <th class="p-3.5">Responsable / Observaciones</th>
+                    <th class="p-3.5 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filteredMorts.map(r => {
+                    const u = units.find(un => un.id === r.unitId);
+                    const uType = r.unitType || (u ? u.type : 'estanque');
+                    return `
+                      <tr class="hover:bg-rose-50/30 transition">
+                        <td class="p-3.5 whitespace-nowrap">
+                          <div class="font-bold text-slate-800">${formatDate(r.date)}</div>
+                          <div class="text-[10px] font-mono text-slate-400">${r.id}</div>
+                        </td>
+                        <td class="p-3.5">
+                          <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full ${uType === 'geomembrana' ? 'bg-cyan-500' : 'bg-emerald-500'} shrink-0"></span>
+                            <div>
+                              <button onclick="openUnitDetail('${r.unitId}')" class="font-bold text-slate-900 hover:text-sky-700 hover:underline cursor-pointer text-left">
+                                ${escapeHtml(r.unitName || (u ? u.name : r.unitId))}
+                              </button>
+                              <div class="text-[10px] text-slate-500">
+                                ${r.batchId ? `<span class="font-mono font-semibold text-sky-700">${escapeHtml(r.batchId)}</span>` : 'Sin lote'}
+                                ${r.species ? ` • ${escapeHtml(r.species)}` : ''}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td class="p-3.5 text-right whitespace-nowrap">
+                          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-black">
+                            -${formatNumber(r.quantity, 0)} peces
+                          </span>
+                        </td>
+                        <td class="p-3.5 text-right whitespace-nowrap">
+                          <div class="font-bold text-slate-800">${formatNumber(r.estimatedLostBiomassKg || 0, 2)} kg</div>
+                          <div class="text-[10px] text-slate-400">${formatNumber(r.avgWeightGrams || 0, 1)} g/pez</div>
+                        </td>
+                        <td class="p-3.5">
+                          <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-[11px] inline-block">${escapeHtml(r.cause || 'Sin especificar')}</span>
+                        </td>
+                        <td class="p-3.5 max-w-xs">
+                          <div class="font-semibold text-slate-700">${escapeHtml(r.responsible || 'Operario de turno')}</div>
+                          ${r.notes ? `<div class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(r.notes)}</div>` : ''}
+                        </td>
+                        <td class="p-3.5 text-center whitespace-nowrap">
+                          <div class="inline-flex items-center gap-1">
+                            <button onclick="openUnitDetail('${r.unitId}')" class="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg cursor-pointer transition" title="Ver ficha del estanque">
+                              <i class="fa-solid fa-eye"></i>
+                            </button>
+                            ${isMasterUser() ? `
+                              <button onclick="openEditMortalityModal('${r.id}')" class="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg cursor-pointer transition" title="Editar registro y ajustar saldo">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                              </button>
+                              <button onclick="deleteMortalityRecord('${r.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition" title="Eliminar y restaurar peces al estanque">
+                                <i class="fa-solid fa-trash-can"></i>
+                              </button>
+                            ` : ''}
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+                <tfoot class="bg-slate-900 text-white font-bold text-xs">
+                  <tr>
+                    <td colspan="2" class="p-3.5 uppercase tracking-wider text-slate-300">Total Filtrado (${filteredMorts.length} ${filteredMorts.length === 1 ? 'registro' : 'registros'})</td>
+                    <td class="p-3.5 text-right font-black text-rose-300">-${formatNumber(filteredDeadSum, 0)} peces</td>
+                    <td class="p-3.5 text-right font-black text-amber-300">${formatNumber(filteredLostBioSum, 2)} kg</td>
+                    <td colspan="3" class="p-3.5 text-right text-[11px] text-slate-400">Descontado en tiempo real de Estanques y Geomembranas</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ` : `
+            <div class="p-10 text-center space-y-3">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-50 text-rose-400 flex items-center justify-center text-2xl">
+                <i class="fa-solid fa-heart-pulse"></i>
+              </div>
+              <h3 class="text-sm font-black text-slate-800">${allMortalities.length === 0 ? 'Aún no hay mortalidades registradas' : 'No se encontraron registros con los filtros aplicados'}</h3>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">
+                ${allMortalities.length === 0
+                  ? 'Registra aquí las mortalidades diarias de tus estanques y geomembranas para descontarlas automáticamente de la población viva y biomasa.'
+                  : 'Prueba cambiando el filtro de estanque, causa o búsqueda.'}
+              </p>
+              ${isMasterUser() && allMortalities.length === 0 ? `
+                <button onclick="openNewMortalityModal()" class="mt-2 px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer transition">
+                  <i class="fa-solid fa-plus mr-1"></i> Registrar Primera Mortalidad
+                </button>
+              ` : ''}
+            </div>
+          `}
+        ` : `
+          <!-- Detalle por Estanque y Geomembrana -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-100">
+                <tr>
+                  <th class="p-3.5">Estanque / Geomembrana</th>
+                  <th class="p-3.5 text-right">Siembra Inicial</th>
+                  <th class="p-3.5 text-right">Mortalidad</th>
+                  <th class="p-3.5 text-right">Población Viva</th>
+                  <th class="p-3.5 text-center">Supervivencia</th>
+                  <th class="p-3.5">Causa Principal / Último Reporte</th>
+                  <th class="p-3.5 text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${unitDetailRows.map(row => {
+                  const u = row.unit;
+                  const m = row.metrics;
+                  const badgeColor = row.mortPct >= 10
+                    ? 'bg-rose-100 text-rose-800'
+                    : row.mortPct >= 5
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-emerald-100 text-emerald-800';
+                  const barColor = row.survivalPct >= 95
+                    ? 'bg-emerald-500'
+                    : row.survivalPct >= 88
+                      ? 'bg-amber-500'
+                      : 'bg-rose-500';
+                  return `
+                    <tr class="hover:bg-slate-50/80 transition ${!m.hasBatch ? 'opacity-65 bg-slate-50/40' : ''}">
+                      <td class="p-3.5">
+                        <div class="flex items-center gap-2.5">
+                          <span class="w-8 h-8 rounded-xl ${u.type === 'geomembrana' ? 'bg-cyan-50 text-cyan-700' : 'bg-emerald-50 text-emerald-700'} flex items-center justify-center text-xs shrink-0">
+                            <i class="fa-solid ${u.type === 'geomembrana' ? 'fa-circle-notch' : 'fa-water'}"></i>
+                          </span>
+                          <div>
+                            <div class="font-extrabold text-slate-900">${escapeHtml(u.name)}</div>
+                            <div class="text-[10px] text-slate-500">
+                              ${m.hasBatch
+                                ? `<span class="font-mono font-bold text-sky-700">${escapeHtml(m.batch.id)}</span> • ${escapeHtml(m.batch.species)}`
+                                : '<span class="text-slate-400">En descanso / Sin lote activo</span>'}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="p-3.5 text-right font-bold text-slate-700 whitespace-nowrap">
+                        ${m.hasBatch ? `${formatNumber(row.initFish, 0)} peces` : '-'}
+                      </td>
+                      <td class="p-3.5 text-right whitespace-nowrap">
+                        ${m.hasBatch || row.totalDead > 0 ? `
+                          <span class="px-2 py-0.5 rounded-full font-black text-[11px] ${badgeColor}">
+                            ${formatNumber(row.totalDead, 0)} (${row.mortPct.toFixed(1)}%)
+                          </span>
+                          ${row.lostBio > 0 ? `<div class="text-[10px] text-slate-400 mt-0.5">${formatNumber(row.lostBio, 2)} kg perd.</div>` : ''}
+                        ` : '<span class="text-slate-400">0</span>'}
+                      </td>
+                      <td class="p-3.5 text-right whitespace-nowrap">
+                        ${m.hasBatch ? `
+                          <div class="font-black text-slate-900">${formatNumber(row.livingFish, 0)} peces</div>
+                          <div class="text-[10px] text-cyan-700 font-semibold">${formatNumber(m.biomassKg, 1)} kg biomasa</div>
+                        ` : '<span class="text-slate-400">-</span>'}
+                      </td>
+                      <td class="p-3.5">
+                        ${m.hasBatch ? `
+                          <div class="w-28 mx-auto">
+                            <div class="flex justify-between text-[10px] font-bold mb-1">
+                              <span class="text-slate-600">${row.survivalPct.toFixed(1)}%</span>
+                              <span class="text-slate-400">${row.reportsCount} rep.</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                              <div class="h-full ${barColor} rounded-full" style="width: ${row.survivalPct.toFixed(1)}%"></div>
+                            </div>
+                          </div>
+                        ` : '<div class="text-center text-slate-400">-</div>'}
+                      </td>
+                      <td class="p-3.5">
+                        <div class="font-semibold text-slate-700">${escapeHtml(row.topCause)}</div>
+                        <div class="text-[10px] text-slate-400">${row.lastReportDate ? `Último: ${formatDate(row.lastReportDate)}` : 'Sin novedades'}</div>
+                      </td>
+                      <td class="p-3.5 text-center whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1.5">
+                          ${isMasterUser() && m.hasBatch ? `
+                            <button onclick="openNewMortalityModal('${u.id}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-[11px] font-bold cursor-pointer transition">
+                              + Mortalidad
+                            </button>
+                          ` : ''}
+                          <button onclick="openUnitDetail('${u.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer transition">
+                            Ver Ficha
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+
+  container.innerHTML = html;
+}
+
+function openNewMortalityModal(preselectedUnitId = null) {
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite. No tienes permisos para registrar datos.', 'warning');
+    return;
+  }
+
+  openModal('modal-new-mortality');
+
+  const unitSelect = document.getElementById('mort-unit-id');
+  const dateInput = document.getElementById('mort-date');
+  const respInput = document.getElementById('mort-responsible');
+
+  if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+  if (respInput && typeof currentUser !== 'undefined' && currentUser && currentUser.name) {
+    respInput.value = currentUser.name;
+  }
+
+  if (unitSelect) {
+    const units = appData.units || [];
+    const activeUnits = units.filter(u => getUnitMetrics(u).hasBatch);
+
+    if (activeUnits.length === 0) {
+      unitSelect.innerHTML = `<option value="">-- No hay estanques ni geomembranas con lote activo --</option>`;
+    } else {
+      unitSelect.innerHTML = `<option value="">-- Seleccionar Estanque o Geomembrana --</option>` +
+        activeUnits.map(u => {
+          const m = getUnitMetrics(u);
+          const typeLabel = u.type === 'geomembrana' ? 'Geomembrana' : 'Estanque';
+          return `<option value="${u.id}">${escapeHtml(u.name)} (${typeLabel}) — ${escapeHtml(m.batch.id)} • ${formatNumber(m.fishCount, 0)} peces vivos</option>`;
+        }).join('');
+    }
+
+    if (preselectedUnitId && activeUnits.some(u => u.id === preselectedUnitId)) {
+      unitSelect.value = preselectedUnitId;
+    } else if (activeUnits.length > 0) {
+      unitSelect.value = activeUnits[0].id;
+    }
+
+    onMortalityUnitSelectChange(unitSelect.value);
+  }
+}
+
+function onMortalityUnitSelectChange(unitId) {
+  const banner = document.getElementById('mort-batch-info-banner');
+  const avgWeightInput = document.getElementById('mort-avg-weight');
+
+  const unit = (appData.units || []).find(u => u.id === unitId);
+  const m = unit ? getUnitMetrics(unit) : null;
+
+  if (!unit || !m || !m.hasBatch) {
+    if (banner) {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+    }
+    updateMortalityImpactPreview();
+    return;
+  }
+
+  if (avgWeightInput) {
+    avgWeightInput.value = m.avgWeight > 0 ? m.avgWeight : '';
+  }
+
+  if (banner) {
+    banner.classList.remove('hidden');
+    const prevMort = parseInt(m.batch.totalMortality, 10) || 0;
+    const prevPct = m.batch.initialQuantity > 0 ? ((prevMort / m.batch.initialQuantity) * 100).toFixed(1) : '0.0';
+    banner.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="font-extrabold text-rose-900 flex items-center gap-1.5">
+          <i class="fa-solid fa-fish"></i> ${escapeHtml(unit.name)} • Lote ${escapeHtml(m.batch.id)} (${escapeHtml(m.batch.species)})
+        </span>
+        <span class="px-2 py-0.5 rounded-full bg-white text-rose-700 border border-rose-200 font-bold text-[10px]">
+          Peso Prom: ${formatNumber(m.avgWeight, 1)} g
+        </span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+        <div class="bg-white/80 rounded-xl p-2 border border-rose-100">
+          <span class="text-slate-400 block">Siembra Inicial</span>
+          <strong class="text-slate-800">${formatNumber(m.batch.initialQuantity, 0)} peces</strong>
+        </div>
+        <div class="bg-white/80 rounded-xl p-2 border border-rose-100">
+          <span class="text-slate-400 block">Mortalidad Previa</span>
+          <strong class="text-rose-700">${formatNumber(prevMort, 0)} (${prevPct}%)</strong>
+        </div>
+        <div class="bg-white/80 rounded-xl p-2 border border-rose-100">
+          <span class="text-slate-400 block">Población Viva Hoy</span>
+          <strong class="text-emerald-700" id="mort-banner-current-living">${formatNumber(m.fishCount, 0)} peces</strong>
+        </div>
+      </div>
+      <div id="mort-banner-after-preview" class="text-[11px] font-bold text-rose-800 pt-1"></div>
+    `;
+  }
+
+  updateMortalityImpactPreview();
+}
+
+function updateMortalityImpactPreview() {
+  const unitId = document.getElementById('mort-unit-id')?.value || '';
+  const qty = parseInt(document.getElementById('mort-quantity')?.value, 10) || 0;
+  const avgWeight = parseFloat(document.getElementById('mort-avg-weight')?.value) || 0;
+  const lostBiomassKg = Math.round(((qty * avgWeight) / 1000) * 100) / 100;
+
+  const bioPreview = document.getElementById('mort-lost-biomass-preview');
+  if (bioPreview) {
+    bioPreview.innerText = `${formatNumber(lostBiomassKg, 2)} kg`;
+  }
+
+  const afterPreview = document.getElementById('mort-banner-after-preview');
+  if (afterPreview && unitId) {
+    const unit = (appData.units || []).find(u => u.id === unitId);
+    const m = unit ? getUnitMetrics(unit) : null;
+    if (m && m.hasBatch) {
+      if (qty > 0) {
+        const remaining = Math.max(0, m.fishCount - qty);
+        const warning = qty > m.fishCount
+          ? `<span class="text-red-700 ml-1">(¡Supera los ${formatNumber(m.fishCount, 0)} peces vivos registrados!)</span>`
+          : '';
+        afterPreview.innerHTML = `<i class="fa-solid fa-arrow-right text-rose-500 mr-1"></i>Al guardar, el estanque quedará con <strong>${formatNumber(remaining, 0)} peces vivos</strong>.${warning}`;
+      } else {
+        afterPreview.innerHTML = '';
+      }
+    }
+  }
+}
+
+function submitNewMortality(event) {
+  if (event) event.preventDefault();
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite.', 'warning');
+    return;
+  }
+
+  const unitId = document.getElementById('mort-unit-id')?.value || '';
+  const date = document.getElementById('mort-date')?.value || new Date().toISOString().slice(0, 10);
+  const quantity = parseInt(document.getElementById('mort-quantity')?.value, 10) || 0;
+  const avgWeightInput = parseFloat(document.getElementById('mort-avg-weight')?.value);
+  const cause = document.getElementById('mort-cause')?.value || 'Causa Natural / Desconocida';
+  const responsible = (document.getElementById('mort-responsible')?.value || '').trim() || 'Operario de turno';
+  const notes = (document.getElementById('mort-notes')?.value || '').trim();
+
+  if (!unitId) {
+    showNotification('Seleccione un estanque o geomembrana con lote activo.', 'warning');
+    return;
+  }
+  if (quantity <= 0) {
+    showNotification('Ingrese una cantidad válida de peces muertos mayor a cero.', 'warning');
+    return;
+  }
+
+  const unit = (appData.units || []).find(u => u.id === unitId);
+  if (!unit) {
+    showNotification('No se encontró la unidad seleccionada.', 'warning');
+    return;
+  }
+
+  const m = getUnitMetrics(unit);
+  const batch = m.batch;
+  if (!batch) {
+    showNotification('Esta unidad no tiene un lote activo en producción.', 'warning');
+    return;
+  }
+
+  if (quantity > m.fishCount) {
+    if (!confirm(`La mortalidad ingresada (${formatNumber(quantity, 0)} peces) supera la población viva actual (${formatNumber(m.fishCount, 0)} peces) en ${unit.name}. ¿Desea registrarla de todos modos (la población quedará en 0)?`)) {
+      return;
+    }
+  }
+
+  const avgWeightGrams = (!isNaN(avgWeightInput) && avgWeightInput >= 0) ? avgWeightInput : (m.avgWeight || 0);
+  const estimatedLostBiomassKg = Math.round(((quantity * avgWeightGrams) / 1000) * 100) / 100;
+
+  const mortRecord = {
+    id: `MORT-${Date.now().toString().slice(-6)}`,
+    date,
+    unitId: unit.id,
+    unitName: unit.name,
+    unitType: unit.type || 'estanque',
+    batchId: batch.id,
+    species: batch.species || '',
+    quantity,
+    avgWeightGrams,
+    estimatedLostBiomassKg,
+    cause,
+    responsible,
+    notes,
+    recordedAt: new Date().toISOString()
+  };
+
+  if (!appData.mortalities) appData.mortalities = [];
+  appData.mortalities.push(mortRecord);
+
+  // Descontar automáticamente del lote activo (población viva, mortalidad acumulada y biomasa)
+  applyMortalityDeltaToBatch(batch, quantity);
+  syncMortalitiesAndBatchesToCompanyStore();
+
+  PiscicolaStorage.save(appData);
+  if (typeof PiscicolaStorage.syncPost === 'function') {
+    PiscicolaStorage.syncPost('mortalities', mortRecord);
+  }
+  if (typeof PiscicolaStorage.syncPut === 'function') {
+    PiscicolaStorage.syncPut('batches', batch.id, batch);
+  }
+
+  closeModal('modal-new-mortality');
+  renderApp();
+  showNotification(`Mortalidad registrada (-${formatNumber(quantity, 0)} peces en ${unit.name}). Población viva actual: ${formatNumber(batch.currentQuantity, 0)} peces.`, 'success');
+}
+
+function openEditMortalityModal(mortId) {
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite.', 'warning');
+    return;
+  }
+  const rec = (appData.mortalities || []).find(r => r.id === mortId);
+  if (!rec) return;
+
+  openModal('modal-edit-mortality');
+
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+  const badge = document.getElementById('edit-mort-badge');
+  if (badge) badge.innerText = rec.id;
+
+  const unit = (appData.units || []).find(u => u.id === rec.unitId);
+  setVal('edit-mort-id', rec.id);
+  setVal('edit-mort-unit-label', `${rec.unitName || (unit ? unit.name : rec.unitId)}${rec.batchId ? ` (${rec.batchId})` : ''}`);
+  setVal('edit-mort-date', rec.date || new Date().toISOString().slice(0, 10));
+  setVal('edit-mort-quantity', rec.quantity || 1);
+  setVal('edit-mort-avg-weight', rec.avgWeightGrams || 0);
+  setVal('edit-mort-cause', rec.cause || 'Causa Natural / Desconocida');
+  setVal('edit-mort-responsible', rec.responsible || '');
+  setVal('edit-mort-notes', rec.notes || '');
+}
+
+function submitEditMortality(event) {
+  if (event) event.preventDefault();
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite.', 'warning');
+    return;
+  }
+
+  const mortId = document.getElementById('edit-mort-id')?.value || '';
+  const rec = (appData.mortalities || []).find(r => r.id === mortId);
+  if (!rec) return;
+
+  const newQty = parseInt(document.getElementById('edit-mort-quantity')?.value, 10) || 0;
+  if (newQty <= 0) {
+    showNotification('La cantidad de peces muertos debe ser mayor a cero.', 'warning');
+    return;
+  }
+
+  const oldQty = parseInt(rec.quantity, 10) || 0;
+  const delta = newQty - oldQty;
+  const newAvgWeight = parseFloat(document.getElementById('edit-mort-avg-weight')?.value) || 0;
+
+  rec.date = document.getElementById('edit-mort-date')?.value || rec.date;
+  rec.quantity = newQty;
+  rec.avgWeightGrams = newAvgWeight;
+  rec.estimatedLostBiomassKg = Math.round(((newQty * newAvgWeight) / 1000) * 100) / 100;
+  rec.cause = document.getElementById('edit-mort-cause')?.value || rec.cause;
+  rec.responsible = (document.getElementById('edit-mort-responsible')?.value || '').trim();
+  rec.notes = (document.getElementById('edit-mort-notes')?.value || '').trim();
+
+  const batch = (appData.batches || []).find(b => b.id === rec.batchId) ||
+    (appData.batches || []).find(b => b.unitId === rec.unitId && b.status === 'activo');
+
+  if (batch && delta !== 0) {
+    applyMortalityDeltaToBatch(batch, delta);
+  }
+  syncMortalitiesAndBatchesToCompanyStore();
+
+  PiscicolaStorage.save(appData);
+  if (typeof PiscicolaStorage.syncPut === 'function') {
+    PiscicolaStorage.syncPut('mortalities', rec.id, rec);
+    if (batch) PiscicolaStorage.syncPut('batches', batch.id, batch);
+  }
+
+  closeModal('modal-edit-mortality');
+  renderApp();
+  showNotification(`Registro ${rec.id} actualizado. Saldo de población recalculado en ${rec.unitName || rec.unitId}.`, 'success');
+}
+
+function deleteMortalityRecord(mortId, reopenUnitId = null) {
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite.', 'warning');
+    return;
+  }
+  const rec = (appData.mortalities || []).find(r => r.id === mortId);
+  if (!rec) return;
+
+  if (!confirm(`¿Desea eliminar el registro de mortalidad ${rec.id} (-${formatNumber(rec.quantity, 0)} peces en ${rec.unitName || rec.unitId})?\nLos ${formatNumber(rec.quantity, 0)} peces serán restaurados automáticamente a la población del estanque.`)) {
+    return;
+  }
+
+  appData.mortalities = (appData.mortalities || []).filter(r => r.id !== mortId);
+
+  const batch = (appData.batches || []).find(b => b.id === rec.batchId) ||
+    (appData.batches || []).find(b => b.unitId === rec.unitId && b.status === 'activo');
+
+  if (batch) {
+    applyMortalityDeltaToBatch(batch, -(parseInt(rec.quantity, 10) || 0));
+  }
+  syncMortalitiesAndBatchesToCompanyStore();
+
+  PiscicolaStorage.save(appData);
+  if (typeof PiscicolaStorage.syncDelete === 'function') {
+    PiscicolaStorage.syncDelete('mortalities', mortId);
+  }
+  if (batch && typeof PiscicolaStorage.syncPut === 'function') {
+    PiscicolaStorage.syncPut('batches', batch.id, batch);
+  }
+
+  renderApp();
+  if (reopenUnitId) {
+    openUnitDetail(reopenUnitId);
+    switchUnitDetailTab('mort');
+  }
+  showNotification(`Registro ${mortId} eliminado. Se restauraron ${formatNumber(rec.quantity, 0)} peces a ${rec.unitName || rec.unitId}.`, 'info');
 }
 
 // ----------------------------------------------------
@@ -13187,6 +14081,14 @@ function resetNewModalForm(modalId) {
     if (revDisplay) revDisplay.innerText = '$ 0';
     const profitDisplay = document.getElementById('harvest-profit-display');
     if (profitDisplay) profitDisplay.innerText = '$ 0';
+  } else if (modalId === 'modal-new-mortality') {
+    const bioPrev = document.getElementById('mort-lost-biomass-preview');
+    if (bioPrev) bioPrev.innerText = '0,0 kg';
+    const banner = document.getElementById('mort-batch-info-banner');
+    if (banner) {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+    }
   } else if (modalId === 'modal-new-sale') {
     const ids = ['sale-invoice', 'sale-custom-client-name', 'sale-product', 'sale-quantity', 'sale-price-per-kg', 'sale-cost-per-kg', 'sale-notes'];
     ids.forEach(id => {
@@ -13218,7 +14120,7 @@ window.resetNewModalForm = resetNewModalForm;
 function openModal(modalId) {
   const masterOnlyModals = [
     'modal-new-stocking', 'modal-edit-batch', 'modal-quick-feed', 'modal-new-biometry', 'modal-edit-biometry',
-    'modal-new-treatment', 'modal-new-purchase', 'modal-edit-purchase', 'modal-new-expense', 'modal-new-payroll-payment',
+    'modal-new-treatment', 'modal-new-mortality', 'modal-edit-mortality', 'modal-new-purchase', 'modal-edit-purchase', 'modal-new-expense', 'modal-new-payroll-payment',
     'modal-new-inventory-item', 'modal-inventory-entry', 'modal-edit-inventory-item',
     'modal-transfer-fish', 'modal-edit-unit-dimensions', 'modal-new-harvest', 'modal-new-sale',
     'modal-edit-sale', 'modal-sale-payment-abono', 'modal-new-supplier', 'modal-edit-supplier', 'modal-new-client', 'modal-new-employee',
@@ -22174,6 +23076,22 @@ if (typeof window !== 'undefined') {
   window.recalculateKardexBalances = recalculateKardexBalances;
   window.deleteFeedingRecord = deleteFeedingRecord;
   window.deleteMedicationRecord = deleteMedicationRecord;
+
+  // Control de Mortalidades
+  window.renderMortalidades = renderMortalidades;
+  window.setMortalidadesSubTab = setMortalidadesSubTab;
+  window.setMortalidadesUnitFilter = setMortalidadesUnitFilter;
+  window.setMortalidadesCauseFilter = setMortalidadesCauseFilter;
+  window.onMortalidadesSearchChange = onMortalidadesSearchChange;
+  window.resetMortalidadesFilters = resetMortalidadesFilters;
+  window.openNewMortalityModal = openNewMortalityModal;
+  window.onMortalityUnitSelectChange = onMortalityUnitSelectChange;
+  window.updateMortalityImpactPreview = updateMortalityImpactPreview;
+  window.submitNewMortality = submitNewMortality;
+  window.openEditMortalityModal = openEditMortalityModal;
+  window.submitEditMortality = submitEditMortality;
+  window.deleteMortalityRecord = deleteMortalityRecord;
+  window.applyMortalityDeltaToBatch = applyMortalityDeltaToBatch;
 
   // Control de Muestreos y Biometrías
   window.openViewBiometryModal = openViewBiometryModal;
