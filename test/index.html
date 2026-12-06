@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS: Local high-reliability bundle with CDN fallback -->
-  <script src="../js/tailwind.js?v=1.0.23"></script>
+  <script src="../js/tailwind.js?v=1.0.24"></script>
   <script>
     if (typeof tailwind === 'undefined') {
       document.write('<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>');
@@ -72,7 +72,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
 
   <!-- Custom styles -->
-  <link rel="stylesheet" href="/css/styles.css?v=1.0.23">
+  <link rel="stylesheet" href="/css/styles.css?v=1.0.24">
 
   <script>
     window.IS_STAGING_ENV = true;
@@ -442,6 +442,12 @@
         <a href="#" data-tab="siembras" class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-800 hover:text-white transition">
           <i class="fa-solid fa-fish-fins w-4 text-center text-teal-400"></i>
           <span>Siembras y Lotes</span>
+        </a>
+
+        <a href="#" data-tab="traslados" onclick="switchTab('traslados'); return false;" class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-800 hover:text-white transition">
+          <i class="fa-solid fa-arrows-turn-to-dots w-4 text-center text-sky-400"></i>
+          <span class="flex-1 font-semibold">Traslados de Peces</span>
+          <span id="sidebar-transfers-count" class="bg-sky-500/20 text-sky-300 text-[10px] px-1.5 py-0.5 rounded font-bold">0</span>
         </a>
 
         <a href="#" data-tab="densidad" onclick="switchTab('densidad'); return false;" class="nav-link flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-800 hover:text-white transition">
@@ -2191,7 +2197,13 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block font-bold text-slate-700 mb-1">Cantidad de Peces *</label>
+              <div class="flex items-center justify-between mb-1 gap-1">
+                <label class="block font-bold text-slate-700">Cantidad de Peces *</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="fillTransferQuantityPct(0.5)" class="px-1.5 py-0.5 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded text-[10px] font-bold cursor-pointer" title="Desdoble: 50% de los peces">50%</button>
+                  <button type="button" onclick="fillTransferQuantityPct(1)" class="px-1.5 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded text-[10px] font-bold cursor-pointer" title="Traslado total: 100% de los peces">100%</button>
+                </div>
+              </div>
               <input type="number" id="transfer-quantity" min="1" class="w-full p-2.5 bg-white border border-slate-300 rounded-xl font-black text-sky-800 text-sm focus:ring-2 focus:ring-sky-500" placeholder="Ej: 1500" required oninput="calculateTransferBiomass()">
               <span class="text-[10px] text-slate-400 block mt-0.5" id="transfer-qty-helper">Máx disponible: 0</span>
             </div>
@@ -5758,7 +5770,7 @@
   <datalist id="purchase-inventory-datalist"></datalist>
 
   <!-- Application scripts with cache busting -->
-  <script src="/js/data.js?v=1.0.23"></script>
-  <script src="/js/app.js?v=1.0.23"></script>
+  <script src="/js/data.js?v=1.0.24"></script>
+  <script src="/js/app.js?v=1.0.24"></script>
 </body>
 </html>

@@ -907,6 +907,11 @@ function updateLayoutForActiveTab() {
     mortalitiesCountBadge.innerText = (appData.mortalities || []).length;
   }
 
+  const transfersCountBadge = document.getElementById('sidebar-transfers-count');
+  if (transfersCountBadge) {
+    transfersCountBadge.innerText = (appData.transfers || []).length;
+  }
+
   const catalogoBadge = document.getElementById('sidebar-catalogo-count');
   if (catalogoBadge) {
     const totalCatalogo = (appData.inventory || []).length + (appData.suppliers || []).length + (appData.clients || []).length + (appData.employees || []).length;
@@ -1138,6 +1143,9 @@ function renderApp() {
       break;
     case 'siembras':
       renderSiembras();
+      break;
+    case 'traslados':
+      renderTraslados();
       break;
     case 'densidad':
       renderDensidad();
@@ -5085,7 +5093,7 @@ function updateTransferResultingBatchPreview() {
 // ----------------------------------------------------
 // TRASLADO DE PECES ENTRE UNIDADES (Estanques y Geomembranas)
 // ----------------------------------------------------
-function openTransferModal(preselectedUnitId = null) {
+function openTransferModal(preselectedUnitId = null, preselectedDestId = null) {
   if (!isMasterUser()) {
     showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite. No tienes permisos para registrar o modificar datos.', 'warning');
     return;
@@ -5101,6 +5109,9 @@ function openTransferModal(preselectedUnitId = null) {
     return;
   }
 
+  // Abrir el modal primero para que resetNewModalForm no limpie el peso promedio ni la fecha
+  openModal('modal-transfer-fish');
+
   const originSelect = document.getElementById('transfer-origin-unit');
   if (!originSelect) return;
 
@@ -5112,6 +5123,9 @@ function openTransferModal(preselectedUnitId = null) {
 
   if (preselectedUnitId && unitsWithFish.some(u => u.id === preselectedUnitId)) {
     originSelect.value = preselectedUnitId;
+  } else if (preselectedDestId) {
+    const altOrigin = unitsWithFish.find(u => u.id !== preselectedDestId) || unitsWithFish[0];
+    originSelect.value = altOrigin.id;
   } else {
     originSelect.value = unitsWithFish[0].id;
   }
@@ -5119,7 +5133,7 @@ function openTransferModal(preselectedUnitId = null) {
   // Set date to today
   const dateInput = document.getElementById('transfer-date');
   if (dateInput) {
-    dateInput.value = new Date().toISOString().slice(0, 10);
+    dateInput.value = (typeof getLocalComputerDate === 'function') ? getLocalComputerDate() : new Date().toISOString().slice(0, 10);
   }
 
   const notesInput = document.getElementById('transfer-notes');
@@ -5128,11 +5142,25 @@ function openTransferModal(preselectedUnitId = null) {
   const qtyInput = document.getElementById('transfer-quantity');
   if (qtyInput) qtyInput.value = '';
 
-  onTransferOriginChange(originSelect.value);
-  openModal('modal-transfer-fish');
+  onTransferOriginChange(originSelect.value, preselectedDestId);
 }
 
-function onTransferOriginChange(originId) {
+function fillTransferQuantityPct(pct) {
+  const originId = document.getElementById('transfer-origin-unit')?.value;
+  const originUnit = (appData.units || []).find(u => u.id === originId);
+  if (!originUnit) return;
+  const m = getUnitMetrics(originUnit);
+  if (!m.hasBatch || m.fishCount <= 0) return;
+
+  const qty = pct >= 1 ? m.fishCount : Math.max(1, Math.round(m.fishCount * pct));
+  const qtyInput = document.getElementById('transfer-quantity');
+  if (qtyInput) {
+    qtyInput.value = qty;
+    calculateTransferBiomass();
+  }
+}
+
+function onTransferOriginChange(originId, preselectedDestId = null) {
   const originUnit = (appData.units || []).find(u => u.id === originId);
   if (!originUnit) return;
 
@@ -5174,8 +5202,13 @@ function onTransferOriginChange(originId) {
     }).join('');
 
     if (candidateDestUnits.length > 0) {
-      destSelect.value = candidateDestUnits[0].id;
-      onTransferDestChange(candidateDestUnits[0].id);
+      if (preselectedDestId && candidateDestUnits.some(u => u.id === preselectedDestId)) {
+        destSelect.value = preselectedDestId;
+      } else {
+        const emptyFirst = candidateDestUnits.find(u => !getUnitMetrics(u).hasBatch);
+        destSelect.value = emptyFirst ? emptyFirst.id : candidateDestUnits[0].id;
+      }
+      onTransferDestChange(destSelect.value);
     }
   }
 
@@ -5311,7 +5344,8 @@ async function submitFishTransfer(event) {
   let transferSeq = 1;
   let rootBatchId = originBatch.rootBatchId || originBatch.id.replace(/-\d+$/, '');
 
-  if (!destMetrics.hasBatch) {
+  const destWasEmpty = !destMetrics.hasBatch;
+  if (destWasEmpty) {
     // Destination is empty: Create new active batch preserving origin batch root with -1, -2, etc.
     destBatchId = transferInfo.destBatchId;
     rootBatchId = transferInfo.rootBatchId;
@@ -5328,6 +5362,8 @@ async function submitFishTransfer(event) {
       transferDate: transferDate,
       initialQuantity: qty,
       currentQuantity: qty,
+      totalMortality: 0,
+      fingerlingUnitPrice: originBatch.fingerlingUnitPrice || 90,
       initialWeightGrams: avgWeight,
       currentAvgWeightGrams: avgWeight,
       targetHarvestWeightGrams: originBatch.targetHarvestWeightGrams || 450,
@@ -5381,10 +5417,14 @@ async function submitFishTransfer(event) {
     date: transferDate,
     originUnitId: originUnit.id,
     originUnitName: originUnit.name,
+    originUnitType: originUnit.type || 'estanque',
     originBatchId: originBatch.id,
     destUnitId: destUnit.id,
     destUnitName: destUnit.name,
+    destUnitType: destUnit.type || 'estanque',
     destBatchId: destBatchId,
+    destWasEmpty: destWasEmpty,
+    isFullTransfer: isFullTransfer,
     species: originBatch.species,
     quantity: qty,
     avgWeightGrams: avgWeight,
@@ -5395,16 +5435,489 @@ async function submitFishTransfer(event) {
   };
   appData.transfers.unshift(transferLog);
 
+  // Sync active company store
+  syncTransfersAndUnitsToCompanyStore();
+
   // 4. Save and sync
   PiscicolaStorage.save(appData);
-  PiscicolaStorage.syncPost('transfers', transferLog);
+  if (typeof PiscicolaStorage.syncPost === 'function') {
+    PiscicolaStorage.syncPost('transfers', transferLog);
+  }
 
   // 5. Close modal & Notify
   closeModal('modal-transfer-fish');
   showNotification(`¡Traslado exitoso! Se movilizaron ${formatNumber(qty, 0)} peces (${biomassKg} kg) desde ${originUnit.name} hacia ${destUnit.name}.`, 'success');
 
-  // 6. Refresh UI
-  renderUnidades();
+  // 6. Refresh UI (manteniendo la pestaña activa actual)
+  renderApp();
+}
+
+function syncTransfersAndUnitsToCompanyStore() {
+  if (appData.activeCompanyId && appData.companyStores && appData.companyStores[appData.activeCompanyId]) {
+    const store = appData.companyStores[appData.activeCompanyId];
+    store.transfers = Array.isArray(appData.transfers) ? appData.transfers.map(t => ({ ...t })) : [];
+    store.batches = Array.isArray(appData.batches) ? appData.batches.map(b => ({ ...b })) : [];
+    store.units = Array.isArray(appData.units) ? appData.units.map(u => ({ ...u })) : [];
+  }
+}
+
+// ----------------------------------------------------
+// MÓDULO DEDICADO: TRASLADOS DE PECES ENTRE ESTANQUES Y GEOMEMBRANAS
+// ----------------------------------------------------
+let trasladosSubTab = 'historial'; // 'historial' | 'unidades'
+let trasladosUnitFilter = 'todos';
+let trasladosFlowFilter = 'todos'; // 'todos' | 'est-geo' | 'geo-est' | 'est-est' | 'geo-geo'
+let trasladosSearchTerm = '';
+
+function setTrasladosSubTab(tab) {
+  trasladosSubTab = tab;
+  renderTraslados();
+}
+
+function setTrasladosUnitFilter(val) {
+  trasladosUnitFilter = val || 'todos';
+  renderTraslados();
+}
+
+function setTrasladosFlowFilter(val) {
+  trasladosFlowFilter = val || 'todos';
+  renderTraslados();
+}
+
+function onTrasladosSearchChange(val) {
+  trasladosSearchTerm = val || '';
+  renderTraslados();
+  const input = document.getElementById('traslados-search-input');
+  if (input) {
+    input.focus();
+    input.setSelectionRange(trasladosSearchTerm.length, trasladosSearchTerm.length);
+  }
+}
+
+function resetTrasladosFilters() {
+  trasladosUnitFilter = 'todos';
+  trasladosFlowFilter = 'todos';
+  trasladosSearchTerm = '';
+  renderTraslados();
+}
+
+function getTransferFlowKey(t, units) {
+  const oUnit = (units || []).find(u => u.id === t.originUnitId);
+  const dUnit = (units || []).find(u => u.id === t.destUnitId);
+  const oType = t.originUnitType || (oUnit ? oUnit.type : 'estanque');
+  const dType = t.destUnitType || (dUnit ? dUnit.type : 'estanque');
+  const oCode = oType === 'geomembrana' ? 'geo' : 'est';
+  const dCode = dType === 'geomembrana' ? 'geo' : 'est';
+  return `${oCode}-${dCode}`;
+}
+
+function renderTraslados() {
+  const container = document.getElementById('main-content');
+  if (!container) return;
+  if (!appData.transfers) appData.transfers = [];
+
+  const units = appData.units || [];
+  const allTransfers = appData.transfers.slice().sort((a, b) =>
+    (b.date || '').localeCompare(a.date || '') || (b.timestamp || '').localeCompare(a.timestamp || '')
+  );
+
+  // KPIs
+  const totalTransfers = allTransfers.length;
+  const totalFishMoved = allTransfers.reduce((s, t) => s + (parseInt(t.quantity, 10) || 0), 0);
+  const totalBiomassMoved = allTransfers.reduce((s, t) => s + (parseFloat(t.biomassKg) || 0), 0);
+
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30).toISOString().slice(0, 10);
+  const recentTransfersCount = allTransfers.filter(t => (t.date || '') >= thirtyDaysAgo).length;
+
+  const unitsWithMetrics = units.map(u => {
+    const m = getUnitMetrics(u);
+    const outCount = allTransfers.filter(t => t.originUnitId === u.id).length;
+    const inCount = allTransfers.filter(t => t.destUnitId === u.id).length;
+    return { unit: u, metrics: m, outCount, inCount };
+  });
+  const activeUnitsWithFish = unitsWithMetrics.filter(x => x.metrics.hasBatch && x.metrics.fishCount > 0);
+  const availableEmptyUnits = unitsWithMetrics.filter(x => !x.metrics.hasBatch);
+
+  // Filtered transfers
+  const q = trasladosSearchTerm.trim().toLowerCase();
+  const filteredTransfers = allTransfers.filter(t => {
+    if (trasladosUnitFilter !== 'todos' && t.originUnitId !== trasladosUnitFilter && t.destUnitId !== trasladosUnitFilter) {
+      return false;
+    }
+    if (trasladosFlowFilter !== 'todos' && getTransferFlowKey(t, units) !== trasladosFlowFilter) {
+      return false;
+    }
+    if (q) {
+      const hay = `${t.id || ''} ${t.originUnitName || ''} ${t.destUnitName || ''} ${t.originBatchId || ''} ${t.destBatchId || ''} ${t.species || ''} ${t.reason || ''} ${t.notes || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const filteredFishSum = filteredTransfers.reduce((s, t) => s + (parseInt(t.quantity, 10) || 0), 0);
+  const filteredBiomassSum = filteredTransfers.reduce((s, t) => s + (parseFloat(t.biomassKg) || 0), 0);
+
+  const sortedUnitsTable = unitsWithMetrics.slice().sort((a, b) => {
+    if (a.metrics.hasBatch !== b.metrics.hasBatch) return a.metrics.hasBatch ? -1 : 1;
+    return (a.unit.name || '').localeCompare(b.unit.name || '', 'es');
+  });
+
+  const html = `
+    <div class="space-y-6">
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-base">
+              <i class="fa-solid fa-arrows-turn-to-dots"></i>
+            </span>
+            Traslados de Peces
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">Movilización, desdoble y clasificación de peces entre estanques en tierra y geomembranas con trazabilidad de linaje</p>
+        </div>
+        ${isMasterUser() ? `
+          <button onclick="openTransferModal()" class="px-4 py-2.5 bg-gradient-to-r from-sky-600 to-cyan-600 hover:from-sky-500 hover:to-cyan-500 text-white rounded-xl text-xs font-black shadow-md shadow-sky-600/20 flex items-center justify-center gap-2 cursor-pointer transition shrink-0">
+            <i class="fa-solid fa-arrows-turn-to-dots"></i> Realizar Nuevo Traslado
+          </button>
+        ` : ''}
+      </div>
+
+      <!-- 4 KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-right-left"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Traslados Realizados</p>
+            <p class="text-xl font-black text-slate-900 leading-tight">${formatNumber(totalTransfers, 0)}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">${recentTransfersCount} en los últimos 30 días</p>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-cyan-50 text-cyan-700 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-fish"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Peces Movilizados</p>
+            <p class="text-xl font-black text-cyan-800 leading-tight">${formatNumber(totalFishMoved, 0)}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Acumulado entre unidades</p>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-weight-hanging"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Biomasa Trasladada</p>
+            <p class="text-xl font-black text-emerald-700 leading-tight">${formatNumber(totalBiomassMoved, 1)} <span class="text-xs font-bold text-slate-500">kg</span></p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Peso vivo movilizado</p>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-water"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Unidades Operativas</p>
+            <p class="text-base font-black text-slate-900 leading-tight">${activeUnitsWithFish.length} con peces • ${availableEmptyUnits.length} libres</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Total: ${units.length} estanques y geomembranas</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Card with Sub-Tabs (No Horizontal Scrollbar) -->
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setTrasladosSubTab('historial')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${trasladosSubTab === 'historial' ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+              <span>Historial de Traslados</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${trasladosSubTab === 'historial' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'}">${totalTransfers}</span>
+            </button>
+            <button onclick="setTrasladosSubTab('unidades')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${trasladosSubTab === 'unidades' ? 'bg-sky-700 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-sky-50 hover:text-sky-700'}">
+              <i class="fa-solid fa-border-all"></i>
+              <span>Estanques y Geomembranas</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${trasladosSubTab === 'unidades' ? 'bg-white/20 text-white' : 'bg-sky-100 text-sky-700'}">${activeUnitsWithFish.length} activos / ${availableEmptyUnits.length} libres</span>
+            </button>
+          </div>
+        </div>
+
+        ${trasladosSubTab === 'historial' ? `
+          <!-- Filters Bar -->
+          <div class="p-4 border-b border-slate-100 bg-white flex flex-wrap items-center gap-2.5 text-xs">
+            <div class="relative flex-1 min-w-[200px]">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="traslados-search-input" type="text" value="${escapeHtml(trasladosSearchTerm)}" oninput="onTrasladosSearchChange(this.value)" placeholder="Buscar por lote, estanque, geomembrana, especie o motivo..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:border-sky-400 focus:outline-none">
+            </div>
+            <select onchange="setTrasladosUnitFilter(this.value)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700">
+              <option value="todos" ${trasladosUnitFilter === 'todos' ? 'selected' : ''}>Todas las Unidades</option>
+              ${units.map(u => `<option value="${u.id}" ${trasladosUnitFilter === u.id ? 'selected' : ''}>${escapeHtml(u.name)} (${u.type === 'geomembrana' ? 'Geomembrana' : 'Estanque'})</option>`).join('')}
+            </select>
+            <select onchange="setTrasladosFlowFilter(this.value)" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700">
+              <option value="todos" ${trasladosFlowFilter === 'todos' ? 'selected' : ''}>Todos los Flujos</option>
+              <option value="est-geo" ${trasladosFlowFilter === 'est-geo' ? 'selected' : ''}>Estanque ➔ Geomembrana</option>
+              <option value="geo-est" ${trasladosFlowFilter === 'geo-est' ? 'selected' : ''}>Geomembrana ➔ Estanque</option>
+              <option value="est-est" ${trasladosFlowFilter === 'est-est' ? 'selected' : ''}>Estanque ➔ Estanque</option>
+              <option value="geo-geo" ${trasladosFlowFilter === 'geo-geo' ? 'selected' : ''}>Geomembrana ➔ Geomembrana</option>
+            </select>
+            ${(trasladosUnitFilter !== 'todos' || trasladosFlowFilter !== 'todos' || trasladosSearchTerm) ? `
+              <button onclick="resetTrasladosFilters()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-bold cursor-pointer transition">
+                <i class="fa-solid fa-rotate-left mr-1"></i> Limpiar
+              </button>
+            ` : ''}
+          </div>
+
+          ${filteredTransfers.length > 0 ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-100">
+                  <tr>
+                    <th class="p-3.5">Fecha / ID</th>
+                    <th class="p-3.5">Origen ➔ Destino (Linaje)</th>
+                    <th class="p-3.5">Especie</th>
+                    <th class="p-3.5 text-right">Cantidad</th>
+                    <th class="p-3.5 text-right">Peso / Biomasa</th>
+                    <th class="p-3.5">Motivo / Notas</th>
+                    <th class="p-3.5 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filteredTransfers.map(t => {
+                    const oUnit = units.find(u => u.id === t.originUnitId);
+                    const dUnit = units.find(u => u.id === t.destUnitId);
+                    const oName = t.originUnitName || (oUnit ? oUnit.name : t.originUnitId);
+                    const dName = t.destUnitName || (dUnit ? dUnit.name : t.destUnitId);
+                    const oType = t.originUnitType || (oUnit ? oUnit.type : 'estanque');
+                    const dType = t.destUnitType || (dUnit ? dUnit.type : 'estanque');
+                    return `
+                      <tr class="hover:bg-sky-50/30 transition">
+                        <td class="p-3.5 whitespace-nowrap">
+                          <div class="font-bold text-slate-800">${formatDate(t.date)}</div>
+                          <div class="text-[10px] font-mono text-slate-400">${escapeHtml(t.id)}</div>
+                        </td>
+                        <td class="p-3.5">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <button onclick="openUnitDetail('${t.originUnitId}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-bold hover:bg-amber-100 cursor-pointer">
+                              <span class="w-1.5 h-1.5 rounded-full ${oType === 'geomembrana' ? 'bg-cyan-500' : 'bg-emerald-500'}"></span>
+                              ${escapeHtml(oName)}
+                            </button>
+                            <i class="fa-solid fa-arrow-right text-sky-500 text-[10px]"></i>
+                            <button onclick="openUnitDetail('${t.destUnitId}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold hover:bg-emerald-100 cursor-pointer">
+                              <span class="w-1.5 h-1.5 rounded-full ${dType === 'geomembrana' ? 'bg-cyan-500' : 'bg-emerald-500'}"></span>
+                              ${escapeHtml(dName)}
+                            </button>
+                          </div>
+                          <div class="text-[10px] text-slate-500 mt-1 font-mono">
+                            ${escapeHtml(t.originBatchId || '-')} ➔ <strong class="text-indigo-700">${escapeHtml(t.destBatchId || '-')}</strong>
+                            ${t.isFullTransfer ? ' <span class="ml-1 px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 font-sans font-bold">Total</span>' : ' <span class="ml-1 px-1.5 py-0.2 rounded bg-sky-100 text-sky-800 font-sans font-bold">Parcial</span>'}
+                          </div>
+                        </td>
+                        <td class="p-3.5 font-semibold text-slate-700">${escapeHtml(t.species || '-')}</td>
+                        <td class="p-3.5 text-right whitespace-nowrap">
+                          <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 font-black">
+                            ${formatNumber(t.quantity, 0)} peces
+                          </span>
+                        </td>
+                        <td class="p-3.5 text-right whitespace-nowrap">
+                          <div class="font-bold text-emerald-700">${formatNumber(t.biomassKg || 0, 1)} kg</div>
+                          <div class="text-[10px] text-slate-400">${formatNumber(t.avgWeightGrams || 0, 1)} g prom.</div>
+                        </td>
+                        <td class="p-3.5 max-w-xs">
+                          <div class="font-semibold text-slate-700">${escapeHtml(t.reason || 'Traslado operativo')}</div>
+                          ${t.notes ? `<div class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">${escapeHtml(t.notes)}</div>` : ''}
+                        </td>
+                        <td class="p-3.5 text-center whitespace-nowrap">
+                          <div class="inline-flex items-center gap-1">
+                            <button onclick="openUnitDetail('${t.destUnitId}')" class="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg cursor-pointer transition" title="Ver ficha de unidad destino">
+                              <i class="fa-solid fa-eye"></i>
+                            </button>
+                            ${isMasterUser() ? `
+                              <button onclick="deleteTransferRecord('${t.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer transition" title="Eliminar y revertir traslado">
+                                <i class="fa-solid fa-rotate-left"></i>
+                              </button>
+                            ` : ''}
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+                <tfoot class="bg-slate-900 text-white font-bold text-xs">
+                  <tr>
+                    <td colspan="3" class="p-3.5 uppercase tracking-wider text-slate-300">Total Filtrado (${filteredTransfers.length} ${filteredTransfers.length === 1 ? 'traslado' : 'traslados'})</td>
+                    <td class="p-3.5 text-right font-black text-sky-300">${formatNumber(filteredFishSum, 0)} peces</td>
+                    <td class="p-3.5 text-right font-black text-emerald-300">${formatNumber(filteredBiomassSum, 1)} kg</td>
+                    <td colspan="2" class="p-3.5 text-right text-[11px] text-slate-400">Sincronizado con Estanques, Geomembranas y Trazabilidad</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ` : `
+            <div class="p-10 text-center space-y-3">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-sky-50 text-sky-500 flex items-center justify-center text-2xl">
+                <i class="fa-solid fa-arrows-turn-to-dots"></i>
+              </div>
+              <h3 class="text-sm font-black text-slate-800">${totalTransfers === 0 ? 'Aún no hay traslados registrados' : 'No se encontraron traslados con los filtros aplicados'}</h3>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">
+                ${totalTransfers === 0
+                  ? 'Realiza traslados totales o desdobles parciales entre estanques en tierra y geomembranas manteniendo automáticamente la población, biomasa y el linaje del lote.'
+                  : 'Prueba ajustando el filtro de unidad, flujo o búsqueda.'}
+              </p>
+              ${isMasterUser() && totalTransfers === 0 ? `
+                <button onclick="openTransferModal()" class="mt-2 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer transition">
+                  <i class="fa-solid fa-arrows-turn-to-dots mr-1"></i> Realizar Primer Traslado
+                </button>
+              ` : ''}
+            </div>
+          `}
+        ` : `
+          <!-- Mapa de Estanques y Geomembranas para Traslado Rápido -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-100">
+                <tr>
+                  <th class="p-3.5">Estanque / Geomembrana</th>
+                  <th class="p-3.5">Estado / Lote Activo</th>
+                  <th class="p-3.5 text-right">Población Viva</th>
+                  <th class="p-3.5 text-right">Peso / Biomasa</th>
+                  <th class="p-3.5 text-center">Movimientos</th>
+                  <th class="p-3.5 text-center">Acciones de Traslado</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${sortedUnitsTable.map(row => {
+                  const u = row.unit;
+                  const m = row.metrics;
+                  const isGeo = u.type === 'geomembrana';
+                  return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                      <td class="p-3.5">
+                        <div class="flex items-center gap-2.5">
+                          <span class="w-8 h-8 rounded-xl ${isGeo ? 'bg-cyan-50 text-cyan-700' : 'bg-emerald-50 text-emerald-700'} flex items-center justify-center text-xs shrink-0">
+                            <i class="fa-solid ${isGeo ? 'fa-circle-notch' : 'fa-water'}"></i>
+                          </span>
+                          <div>
+                            <div class="font-extrabold text-slate-900">${escapeHtml(u.name)}</div>
+                            <div class="text-[10px] text-slate-500">${isGeo ? 'Geomembrana' : 'Estanque'} • ${u.volumeM3 ? `${u.volumeM3} m³` : 'Sin vol.'}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="p-3.5">
+                        ${m.hasBatch ? `
+                          <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">En Producción</span>
+                          <div class="text-[11px] mt-0.5"><strong class="font-mono text-sky-700">${escapeHtml(m.batch.id)}</strong> • ${escapeHtml(m.batch.species)}</div>
+                        ` : `
+                          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px]">En Descanso (Disponible)</span>
+                          <div class="text-[10px] text-slate-400 mt-0.5">Listo para recibir traslado</div>
+                        `}
+                      </td>
+                      <td class="p-3.5 text-right whitespace-nowrap">
+                        ${m.hasBatch ? `<span class="font-black text-slate-900">${formatNumber(m.fishCount, 0)} peces</span>` : '<span class="text-slate-400">0 peces</span>'}
+                      </td>
+                      <td class="p-3.5 text-right whitespace-nowrap">
+                        ${m.hasBatch ? `
+                          <div class="font-bold text-cyan-700">${formatNumber(m.biomassKg, 1)} kg</div>
+                          <div class="text-[10px] text-slate-400">${formatNumber(m.avgWeight, 1)} g • ${m.densityText}</div>
+                        ` : '<span class="text-slate-400">-</span>'}
+                      </td>
+                      <td class="p-3.5 text-center whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold text-[10px]" title="Salidas">
+                          <i class="fa-solid fa-arrow-up text-[8px]"></i> ${row.outCount}
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold text-[10px] ml-1" title="Entradas">
+                          <i class="fa-solid fa-arrow-down text-[8px]"></i> ${row.inCount}
+                        </span>
+                      </td>
+                      <td class="p-3.5 text-center whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1.5">
+                          ${isMasterUser() && m.hasBatch && m.fishCount > 0 ? `
+                            <button onclick="openTransferModal('${u.id}')" class="px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-[11px] font-bold cursor-pointer transition" title="Sacar peces desde esta unidad">
+                              <i class="fa-solid fa-arrow-up-from-bracket mr-1"></i>Trasladar
+                            </button>
+                          ` : ''}
+                          ${isMasterUser() && activeUnitsWithFish.length > 0 && !(activeUnitsWithFish.length === 1 && activeUnitsWithFish[0].unit.id === u.id) ? `
+                            <button onclick="openTransferModal(null, '${u.id}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-bold cursor-pointer transition" title="Recibir peces en esta unidad">
+                              <i class="fa-solid fa-arrow-down-to-bracket mr-1"></i>Recibir
+                            </button>
+                          ` : ''}
+                          <button onclick="openUnitDetail('${u.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer transition">
+                            Ficha
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+
+  container.innerHTML = html;
+}
+
+function deleteTransferRecord(transferId) {
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite.', 'warning');
+    return;
+  }
+  const t = (appData.transfers || []).find(tr => tr.id === transferId);
+  if (!t) return;
+
+  if (!confirm(`¿Desea eliminar y revertir el traslado ${t.id} (${formatNumber(t.quantity, 0)} peces de ${t.originUnitName} hacia ${t.destUnitName})?\nSe restaurarán los peces al estanque de origen y se descontarán del destino.`)) {
+    return;
+  }
+
+  const qty = parseInt(t.quantity, 10) || 0;
+  const originUnit = (appData.units || []).find(u => u.id === t.originUnitId);
+  const destUnit = (appData.units || []).find(u => u.id === t.destUnitId);
+  const originBatch = (appData.batches || []).find(b => b.id === t.originBatchId);
+  const destBatch = (appData.batches || []).find(b => b.id === t.destBatchId);
+
+  // 1. Restaurar peces en el lote y unidad de origen
+  if (originBatch) {
+    originBatch.currentQuantity = (parseInt(originBatch.currentQuantity, 10) || 0) + qty;
+    if (originBatch.status === 'trasladado') {
+      originBatch.status = 'activo';
+      delete originBatch.harvestDate;
+    }
+    if (originUnit && !originUnit.activeBatchId) {
+      originUnit.activeBatchId = originBatch.id;
+      originUnit.status = 'activo';
+    }
+  }
+
+  // 2. Descontar peces del lote destino (y liberar unidad destino si el lote quedó vacío y nació de este traslado)
+  if (destBatch) {
+    destBatch.currentQuantity = Math.max(0, (parseInt(destBatch.currentQuantity, 10) || 0) - qty);
+    if (destBatch.currentQuantity <= 0 && (t.destWasEmpty || destBatch.originBatchId === t.originBatchId)) {
+      appData.batches = (appData.batches || []).filter(b => b.id !== destBatch.id);
+      if (destUnit && destUnit.activeBatchId === destBatch.id) {
+        destUnit.activeBatchId = null;
+        destUnit.status = 'descanso';
+      }
+    }
+  }
+
+  // 3. Remover registro del historial
+  appData.transfers = (appData.transfers || []).filter(tr => tr.id !== transferId);
+  syncTransfersAndUnitsToCompanyStore();
+
+  PiscicolaStorage.save(appData);
+  if (typeof PiscicolaStorage.syncDelete === 'function') {
+    PiscicolaStorage.syncDelete('transfers', transferId);
+  }
+
+  renderApp();
+  showNotification(`Traslado ${t.id} revertido. Se restauraron ${formatNumber(qty, 0)} peces a ${t.originUnitName}.`, 'info');
 }
 
 // ----------------------------------------------------
@@ -23139,6 +23652,16 @@ if (typeof window !== 'undefined') {
   window.submitEditMortality = submitEditMortality;
   window.deleteMortalityRecord = deleteMortalityRecord;
   window.applyMortalityDeltaToBatch = applyMortalityDeltaToBatch;
+
+  // Módulo de Traslados de Peces
+  window.renderTraslados = renderTraslados;
+  window.setTrasladosSubTab = setTrasladosSubTab;
+  window.setTrasladosUnitFilter = setTrasladosUnitFilter;
+  window.setTrasladosFlowFilter = setTrasladosFlowFilter;
+  window.onTrasladosSearchChange = onTrasladosSearchChange;
+  window.resetTrasladosFilters = resetTrasladosFilters;
+  window.fillTransferQuantityPct = fillTransferQuantityPct;
+  window.deleteTransferRecord = deleteTransferRecord;
 
   // Control de Muestreos y Biometrías
   window.openViewBiometryModal = openViewBiometryModal;
