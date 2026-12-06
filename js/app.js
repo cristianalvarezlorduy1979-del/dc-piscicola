@@ -4085,7 +4085,7 @@ function renderDashboard() {
             <span class="w-2.5 h-2.5 rounded-full bg-cyan-500 animate-pulse"></span>
             ${geosTotal} Geomembranas Circulares de Alta Densidad (Tecnología Intensiva)
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             ${appData.units.filter(u => u.type === 'geomembrana').map(u => renderUnitCard(u)).join('')}
           </div>
         </div>
@@ -4096,7 +4096,7 @@ function renderDashboard() {
             <i class="fa-solid fa-layer-group text-slate-400"></i>
             ${pondsTotal} Estanques en Tierra
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
             ${appData.units.filter(u => u.type === 'estanque').map(u => renderUnitCard(u)).join('')}
           </div>
         </div>
@@ -4124,19 +4124,25 @@ function renderUnitCard(unit) {
     statusBadge = `<span class="badge-descanso text-[11px] font-semibold px-2 py-0.5 rounded-full shadow-2xs">Descanso</span>`;
   }
 
+  // Extraer el número visible de la unidad (ej: "Estanque 10" -> "#10", "Geomembrana 2" -> "G2")
+  const numMatch = String(unit.name || unit.id || '').match(/(\d+)/);
+  const unitNumberBadge = numMatch
+    ? (isGeomembrane ? `G${parseInt(numMatch[1], 10)}` : `#${parseInt(numMatch[1], 10)}`)
+    : (isGeomembrane ? 'G' : 'E');
+
   return `
-    <div class="bg-slate-50/70 hover:bg-white rounded-xl p-3.5 border ${isGeomembrane ? 'border-cyan-200/90 shadow-xs ring-1 ring-cyan-100' : 'border-slate-200'} hover-lift transition cursor-pointer flex flex-col justify-between"
+    <div class="bg-slate-50/70 hover:bg-white rounded-2xl p-4 border ${isGeomembrane ? 'border-cyan-200/90 shadow-xs ring-1 ring-cyan-100' : 'border-slate-200'} hover-lift transition cursor-pointer flex flex-col justify-between"
          onclick="openUnitDetail('${unit.id}')">
       <div>
-        <!-- Unit Card Header: Prominent Custom Name + ID Tag -->
-        <div class="flex items-start justify-between gap-2 mb-2 pb-1.5 border-b border-slate-100">
+        <!-- Unit Card Header: Número prominente + Nombre completo sin recortar -->
+        <div class="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-100">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-lg ${isGeomembrane ? 'bg-cyan-100 text-cyan-700' : 'bg-slate-200 text-slate-700'} flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs">
-              ${isGeomembrane ? '<i class="fa-solid fa-compact-disc"></i>' : '<i class="fa-solid fa-water"></i>'}
+            <div class="w-9 h-9 rounded-xl ${isGeomembrane ? 'bg-cyan-100 text-cyan-800 border border-cyan-200' : 'bg-sky-100 text-sky-800 border border-sky-200'} flex items-center justify-center text-xs font-black shrink-0 shadow-2xs" title="${escapeHtml(unit.name)}">
+              ${unitNumberBadge}
             </div>
             <div class="min-w-0">
-              <h4 class="font-extrabold text-slate-900 text-sm leading-tight truncate" title="${unit.name}">${unit.name}</h4>
-              <span class="text-[11px] font-medium text-slate-400 capitalize block mt-0.5">${isGeomembrane ? 'Geomembrana Circular HDPE' : 'Estanque en Tierra'}</span>
+              <h4 class="font-extrabold text-slate-900 text-sm leading-tight" title="${escapeHtml(unit.name)}">${escapeHtml(unit.name)}</h4>
+              <span class="text-[11px] font-medium text-slate-400 whitespace-nowrap block mt-0.5">${isGeomembrane ? 'Geomembrana HDPE' : 'Estanque en Tierra'}</span>
             </div>
           </div>
           <div class="shrink-0">
@@ -4145,30 +4151,30 @@ function renderUnitCard(unit) {
         </div>
 
         ${m.hasBatch ? `
-          <div class="mt-2.5 bg-white p-2.5 rounded-lg border border-slate-100 shadow-2xs">
-            <div class="flex items-center justify-between text-[11px] mb-1">
-              <span class="font-bold text-sky-700 truncate">${m.batch.species}</span>
-              <span class="text-slate-400 font-medium">${m.daysInCulture}d cultivo</span>
+          <div class="mt-2.5 bg-white p-3 rounded-xl border border-slate-100 shadow-2xs">
+            <div class="flex items-center justify-between gap-2 text-[11px] mb-1.5">
+              <span class="font-bold text-sky-700 truncate" title="${escapeHtml(m.batch.species)}">${escapeHtml(m.batch.species)}</span>
+              <span class="text-slate-500 font-semibold whitespace-nowrap shrink-0">${m.daysInCulture}d cultivo</span>
             </div>
-            <div class="grid grid-cols-2 gap-1 text-[11px] bg-slate-50/80 p-1.5 rounded-md">
+            <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-50/80 p-2 rounded-lg">
               <div>
                 <span class="text-[9.5px] text-slate-400 uppercase font-semibold block">Población</span>
-                <span class="font-bold text-slate-700 text-xs">${formatNumber(m.fishCount, 0)}</span>
+                <span class="font-bold text-slate-800 text-xs">${formatNumber(m.fishCount, 0)}</span>
               </div>
               <div>
                 <span class="text-[9.5px] text-slate-400 uppercase font-semibold block">Biomasa</span>
-                <span class="font-bold text-slate-800 text-xs">${formatNumber(m.biomassKg, 0)} kg</span>
+                <span class="font-bold text-slate-900 text-xs">${formatNumber(m.biomassKg, 0)} kg</span>
               </div>
             </div>
 
             <!-- Gráfico Curva de Crecimiento -->
             <div class="mt-2.5 pt-2 border-t border-slate-100">
-              <div class="flex items-center justify-between text-[10px] mb-1">
-                <span class="font-bold text-slate-700 flex items-center gap-1">
+              <div class="flex items-center justify-between gap-2 text-[10.5px] mb-1">
+                <span class="font-bold text-slate-700 flex items-center gap-1 whitespace-nowrap">
                   <i class="fa-solid fa-chart-line ${isGeomembrane ? 'text-cyan-600' : 'text-emerald-600'}"></i> Evolución Peso
                 </span>
-                <span class="font-bold ${isGeomembrane ? 'text-cyan-700' : 'text-emerald-600'}">
-                  ${m.avgWeight}g <span class="font-normal text-[9px] text-slate-400">/ ${m.batch.targetHarvestWeightGrams || 450}g</span>
+                <span class="font-bold whitespace-nowrap ${isGeomembrane ? 'text-cyan-700' : 'text-emerald-600'}">
+                  ${m.avgWeight}g <span class="font-normal text-[9.5px] text-slate-400">/ ${m.batch.targetHarvestWeightGrams || 450}g</span>
                 </span>
               </div>
               <div class="relative h-24 w-full bg-slate-50/50 rounded-md p-1 border border-slate-100/90">
@@ -4177,7 +4183,7 @@ function renderUnitCard(unit) {
             </div>
           </div>
         ` : `
-          <div class="mt-3 py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-lg bg-white/50">
+          <div class="mt-3 py-6 px-3 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl bg-white/50">
             <i class="fa-solid fa-water text-slate-300 text-base mb-1 block"></i>
             Estanque en descanso / Sin siembra activa
           </div>
