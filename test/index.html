@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
 
   <!-- Tailwind CSS: Local high-reliability bundle with CDN fallback -->
-  <script src="../js/tailwind.js?v=1.0.22"></script>
+  <script src="../js/tailwind.js?v=1.0.23"></script>
   <script>
     if (typeof tailwind === 'undefined') {
       document.write('<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>');
@@ -72,7 +72,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-database-compat.js"></script>
 
   <!-- Custom styles -->
-  <link rel="stylesheet" href="/css/styles.css?v=1.0.22">
+  <link rel="stylesheet" href="/css/styles.css?v=1.0.23">
 
   <script>
     window.IS_STAGING_ENV = true;
@@ -3503,7 +3503,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block font-bold text-slate-700 mb-1 flex items-center justify-between">
                 <span>Nómina Mano de Obra</span>
@@ -3518,6 +3518,14 @@
               </label>
               <input type="text" id="harvest-cost-expenses" class="w-full p-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-800" value="$ 0" oninput="formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
             </div>
+            <div>
+              <label class="block font-bold text-rose-700 mb-1 flex items-center justify-between gap-1">
+                <span>Mortalidad</span>
+                <span id="harvest-mortality-units-label" class="text-[10px] text-rose-600 font-bold">0 peces × $ 90</span>
+              </label>
+              <input type="hidden" id="harvest-mortality-units" value="0">
+              <input type="text" id="harvest-cost-mortality" class="w-full p-2 bg-rose-50/40 border border-rose-200 rounded-xl font-bold text-rose-800" value="$ 0" oninput="this.dataset.manualOverride='true'; formatCurrencyInput(this, onHarvestMetricsOrCostChange)">
+            </div>
           </div>
 
           <!-- HIGHLIGHTED COST RESULT BANNER -->
@@ -3525,7 +3533,7 @@
             <div>
               <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Costo Total Acumulado del Ciclo</span>
               <div id="harvest-total-cost-display" class="text-xl sm:text-2xl font-black text-amber-400">$ 0</div>
-              <span class="text-[10px] text-slate-400">Suma total de alevinos + alimento + gastos + nómina + insumos</span>
+              <span class="text-[10px] text-slate-400">Suma total de alevinos + alimento + sanidad + nómina + gastos + mortalidad</span>
             </div>
 
             <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-800 pt-2 sm:pt-0 sm:pl-6 w-full sm:w-auto">
@@ -5750,7 +5758,7 @@
   <datalist id="purchase-inventory-datalist"></datalist>
 
   <!-- Application scripts with cache busting -->
-  <script src="/js/data.js?v=1.0.22"></script>
-  <script src="/js/app.js?v=1.0.22"></script>
+  <script src="/js/data.js?v=1.0.23"></script>
+  <script src="/js/app.js?v=1.0.23"></script>
 </body>
 </html>

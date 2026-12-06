@@ -16262,8 +16262,20 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg, fishC
     }
   }
 
-  // 8. Costo Total Acumulado (Sin compras de insumos/alimento, que ya van en alimentos y sanidad)
-  const totalCost = costFingerlings + costFeed + costHealth + costExpenses + costPayroll;
+  // 8. Costo de Mortalidad del Estanque / Geomembrana
+  // REGLA: Unidades de mortalidad registradas en este estanque/lote multiplicadas por el costo unitario del alevino (ej: $ 90/pez)
+  const mortalitiesInCycle = (appData.mortalities || []).filter(mt => {
+    if (mt.unitId !== unitId) return false;
+    if (batch && mt.batchId) return mt.batchId === batch.id;
+    return (!stockingDate || (mt.date || '') >= stockingDate) && (!hDate || (mt.date || '') <= hDate);
+  });
+  const recordedMortalityUnits = mortalitiesInCycle.reduce((s, mt) => s + (parseInt(mt.quantity, 10) || 0), 0);
+  const batchTotalMortality = (batch && parseInt(batch.totalMortality, 10) > 0) ? parseInt(batch.totalMortality, 10) : 0;
+  const mortalityUnits = Math.max(recordedMortalityUnits, batchTotalMortality);
+  const costMortality = Math.round(mortalityUnits * unitPrice);
+
+  // 9. Costo Total Acumulado (Sin compras de insumos/alimento, que ya van en alimentos y sanidad)
+  const totalCost = costFingerlings + costFeed + costHealth + costExpenses + costPayroll + costMortality;
   const costPerKg = (kgCosechados > 0) ? (Math.round((totalCost / kgCosechados) * 10) / 10) : 0;
 
   return {
@@ -16278,11 +16290,13 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg, fishC
     feedKg: estimatedFeedKg,
     fingerlingUnitPrice: unitPrice,
     fingerlingPriceSource: priceSource,
+    mortalityUnits,
     costFingerlings,
     costFeed,
     costHealth,
     costExpenses,
     costPayroll,
+    costMortality,
     costPurchases: 0,
     totalCost,
     costPerKg
@@ -16297,13 +16311,14 @@ function openNewHarvestModal(preselectedUnitId = null, preselectedBatchId = null
     showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite. No tienes permisos para registrar o modificar datos.', 'warning');
     return;
   }
+
+  // Abrir y limpiar el modal primero para que resetNewModalForm no borre los costos calculados
+  openModal('modal-new-harvest');
+
   const unitSelect = document.getElementById('harvest-unit-id');
   const batchSelect = document.getElementById('harvest-batch-id');
   const dateInput = document.getElementById('harvest-date');
   if (!unitSelect || !batchSelect) return;
-
-  // Limpiar campos físicos anteriores para abrir siempre completamente limpio y en blanco
-  resetNewModalForm('modal-new-harvest');
 
   const todayStr = (typeof getLocalComputerDate === 'function') ? getLocalComputerDate() : new Date().toISOString().slice(0, 10);
   if (dateInput) dateInput.value = todayStr;
@@ -16330,7 +16345,6 @@ function openNewHarvestModal(preselectedUnitId = null, preselectedBatchId = null
   }
 
   onHarvestUnitSelectChange(unitSelect.value, preselectedBatchId);
-  openModal('modal-new-harvest');
 }
 
 function onHarvestUnitSelectChange(unitId, preselectedBatchId = null) {
@@ -16565,9 +16579,15 @@ function autoRecalculateCycleCosts() {
   const expensesActiveLabel = document.getElementById('harvest-expenses-active-label');
   const costPayrollInput = document.getElementById('harvest-cost-payroll');
   const payrollActiveLabel = document.getElementById('harvest-payroll-active-label');
+  const costMortalityInput = document.getElementById('harvest-cost-mortality');
+  const mortalityUnitsInput = document.getElementById('harvest-mortality-units');
+  const mortalityUnitsLabel = document.getElementById('harvest-mortality-units-label');
   const costPurchasesInput = document.getElementById('harvest-cost-purchases');
 
-  if (costFingerlingsInput) costFingerlingsInput.value = formatCurrency(calc.costFingerlings);
+  if (costFingerlingsInput) {
+    delete costFingerlingsInput.dataset.manualOverride;
+    costFingerlingsInput.value = formatCurrency(calc.costFingerlings);
+  }
   const fingerlingsSourceLabel = document.getElementById('harvest-cost-fingerlings-source');
   if (fingerlingsSourceLabel) {
     if (calc.fishHarvested > 0) {
@@ -16595,6 +16615,20 @@ function autoRecalculateCycleCosts() {
   if (costPayrollInput) costPayrollInput.value = formatCurrency(calc.costPayroll);
   if (payrollActiveLabel) {
     payrollActiveLabel.innerText = `Prorrateo / ${calc.activeUnitsCount} estanque${calc.activeUnitsCount > 1 ? 's activos' : ' activo'}`;
+  }
+
+  if (mortalityUnitsInput) mortalityUnitsInput.value = calc.mortalityUnits || 0;
+  if (costMortalityInput) {
+    delete costMortalityInput.dataset.manualOverride;
+    costMortalityInput.value = formatCurrency(calc.costMortality || 0);
+  }
+  if (mortalityUnitsLabel) {
+    const uPrice = calc.fingerlingUnitPrice || 90;
+    if ((calc.mortalityUnits || 0) > 0) {
+      mortalityUnitsLabel.innerText = `${formatNumber(calc.mortalityUnits, 0)} peces × $ ${formatNumber(uPrice, 0)}`;
+    } else {
+      mortalityUnitsLabel.innerText = `0 peces ($ ${formatNumber(uPrice, 0)}/pez)`;
+    }
   }
 
   if (costPurchasesInput) costPurchasesInput.value = formatCurrency(0);
@@ -16649,9 +16683,10 @@ function onHarvestMetricsOrCostChange() {
   const cHealth = parseCurrency(document.getElementById('harvest-cost-health')?.value) || 0;
   const cExpenses = parseCurrency(document.getElementById('harvest-cost-expenses')?.value) || 0;
   const cPayroll = parseCurrency(document.getElementById('harvest-cost-payroll')?.value) || 0;
+  const cMortality = parseCurrency(document.getElementById('harvest-cost-mortality')?.value) || 0;
   const cPurchases = 0; // Compras excluida según solicitud del usuario
 
-  const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll;
+  const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll + cMortality;
   
   // Como solicitó el usuario: el costo x kilo resultante debe ser sacado del total de kilos cosechados (incluyendo % desviscerado)
   const costPerKg = totalKg > 0 ? (totalCost / totalKg) : 0;
@@ -16735,8 +16770,10 @@ function saveHarvestRecord(event) {
   const cHealth = parseCurrency(document.getElementById('harvest-cost-health')?.value) || 0;
   const cExpenses = parseCurrency(document.getElementById('harvest-cost-expenses')?.value) || 0;
   const cPayroll = parseCurrency(document.getElementById('harvest-cost-payroll')?.value) || 0;
+  const cMortality = parseCurrency(document.getElementById('harvest-cost-mortality')?.value) || 0;
+  const mortalityUnits = parseInt(document.getElementById('harvest-mortality-units')?.value, 10) || 0;
   const cPurchases = 0; // Pastilla de compras excluida: costo absorbido en alimentación y sanidad
-  const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll;
+  const totalCost = cFingerlings + cFeed + cHealth + cExpenses + cPayroll + cMortality;
   
   // Como solicitó el usuario: el costo por kilo resultante debe ser sacado del total de kilos cosechados
   const costPerKg = totalKg > 0 ? (Math.round((totalCost / totalKg) * 10) / 10) : 0;
@@ -16773,12 +16810,14 @@ function saveHarvestRecord(event) {
     rawAvgWeightGrams: rawAvgWeightGrams,
     initialStockedFish: initialFish,
     survivalRatePct: survivalRatePct,
+    mortalityUnits: mortalityUnits,
     costs: {
       fingerlingsCost: cFingerlings,
       feedCost: cFeed,
       healthCost: cHealth,
       proratedExpenses: cExpenses,
       proratedPayroll: cPayroll,
+      mortalityCost: cMortality,
       otherPurchases: cPurchases,
       totalCost: totalCost
     },
@@ -16934,6 +16973,14 @@ function openHarvestDetailModal(harvestId) {
                 <td class="p-2.5 text-right font-bold text-slate-900">${formatCurrency(costs.healthCost)}</td>
                 <td class="p-2.5 text-center font-bold text-slate-600">${pct(costs.healthCost)}%</td>
                 <td class="p-2.5 text-right font-black text-emerald-800 bg-emerald-50/30">${perKgShare(costs.healthCost)} / kg</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 font-bold text-rose-800 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-red-600"></span> Mortalidad del Ciclo (${formatNumber(harvest.mortalityUnits || 0, 0)} peces × alevino)
+                </td>
+                <td class="p-2.5 text-right font-bold text-rose-800">${formatCurrency(costs.mortalityCost || 0)}</td>
+                <td class="p-2.5 text-center font-bold text-slate-600">${pct(costs.mortalityCost || 0)}%</td>
+                <td class="p-2.5 text-right font-black text-emerald-800 bg-emerald-50/30">${perKgShare(costs.mortalityCost || 0)} / kg</td>
               </tr>
               ${(costs.otherPurchases || 0) > 0 ? `
               <tr>
