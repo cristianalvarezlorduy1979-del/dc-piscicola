@@ -6163,10 +6163,11 @@ function renderSiembras() {
                 return `
                   <tr class="hover:bg-slate-50/80 transition">
                     <td class="p-3.5 font-bold text-slate-900">${b.id}</td>
-                    <td class="p-3.5 font-semibold text-cyan-700">
-                      <span class="px-2 py-0.5 rounded ${unit && unit.type === 'geomembrana' ? 'bg-cyan-100 text-cyan-800' : 'bg-slate-100 text-slate-800'}">
-                        ${b.unitId}
+                    <td class="p-3.5 font-semibold text-cyan-700 whitespace-nowrap">
+                      <span class="px-2 py-0.5 rounded font-bold ${unit && unit.type === 'geomembrana' ? 'bg-cyan-100 text-cyan-800' : 'bg-slate-100 text-slate-800'}">
+                        ${escapeHtml(unit ? unit.name : b.unitId)}
                       </span>
+                      <span class="block text-[10px] text-slate-400 font-mono mt-0.5">${escapeHtml(b.unitId)}</span>
                     </td>
                     <td class="p-3.5 font-bold text-slate-800">${b.species}</td>
                     <td class="p-3.5">${formatDate(b.stockingDate)}</td>
@@ -8771,10 +8772,15 @@ function renderAlimentacion() {
                     </div>
                   </td>
                 </tr>
-              ` : appData.feedings.slice().reverse().map(f => `
+              ` : appData.feedings.slice().reverse().map(f => {
+                const feedUnit = (appData.units || []).find(u => u.id === f.unitId);
+                return `
                 <tr class="hover:bg-slate-50/80 transition">
-                  <td class="p-3.5 font-semibold text-slate-900">${formatDate(f.date)}</td>
-                  <td class="p-3.5 font-bold text-sky-700">${f.unitId}</td>
+                  <td class="p-3.5 font-semibold text-slate-900 whitespace-nowrap">${formatDate(f.date)}</td>
+                  <td class="p-3.5 whitespace-nowrap">
+                    <div class="font-bold text-sky-700">${escapeHtml(feedUnit ? feedUnit.name : f.unitId)}</div>
+                    <div class="text-[10px] font-mono text-slate-400">${escapeHtml(f.unitId)}</div>
+                  </td>
                   <td class="p-3.5 font-medium text-slate-800">${f.feedBrand}</td>
                   <td class="p-3.5 font-bold text-emerald-600">${f.proteinPct}%</td>
                   <td class="p-3.5 font-black text-slate-900">${f.kg} kg</td>
@@ -8798,7 +8804,7 @@ function renderAlimentacion() {
                     </div>
                   </td>
                 </tr>
-              `).join('')}
+              `; }).join('')}
             </tbody>
           </table>
         </div>
@@ -9182,6 +9188,7 @@ function renderBiometrias() {
                 </tr>
               ` : appData.biometries.slice().reverse().map(b => {
                 const currentWeight = b.avgWeightGrams != null ? b.avgWeightGrams : (b.averageWeightGrams || 0);
+                const bioUnit = (appData.units || []).find(u => u.id === b.unitId);
                 return `
                   <tr class="hover:bg-slate-50/80 transition group">
                     <td class="p-3.5 whitespace-nowrap">
@@ -9191,7 +9198,10 @@ function renderBiometrias() {
                       </button>
                     </td>
                     <td class="p-3.5 font-semibold text-slate-900 whitespace-nowrap">${formatDate(b.date)}</td>
-                    <td class="p-3.5 font-black text-cyan-700 whitespace-nowrap">${escapeHtml(b.unitId)}</td>
+                    <td class="p-3.5 whitespace-nowrap">
+                      <div class="font-black text-cyan-700">${escapeHtml(bioUnit ? bioUnit.name : b.unitId)}</div>
+                      <div class="text-[10px] font-mono text-slate-400">${escapeHtml(b.unitId)}</div>
+                    </td>
                     <td class="p-3.5 whitespace-nowrap">${b.sampleCount} peces</td>
                     <td class="p-3.5 font-black text-emerald-600 text-sm whitespace-nowrap">${currentWeight} g</td>
                     <td class="p-3.5 whitespace-nowrap">${b.avgLengthCm ? `${b.avgLengthCm} cm` : '-'}</td>
@@ -9522,12 +9532,16 @@ function renderSanidad() {
               ` : appData.medications.slice().reverse().map(m => {
                 const isUnderWithdrawal = m.withdrawalEnd && m.withdrawalEnd >= todayStr && m.withdrawalDays > 0;
                 const daysLeft = isUnderWithdrawal ? daysBetween(todayStr, m.withdrawalEnd) : 0;
+                const medUnit = (appData.units || []).find(u => u.id === m.unitId);
 
                 return `
                   <tr class="hover:bg-slate-50/80 transition">
                     <td class="p-3.5 font-bold text-slate-800">${m.id}</td>
                     <td class="p-3.5 font-semibold text-slate-900">${formatDate(m.date)}</td>
-                    <td class="p-3.5 font-black text-cyan-700">${m.unitId}</td>
+                    <td class="p-3.5 whitespace-nowrap">
+                      <div class="font-black text-cyan-700">${escapeHtml(medUnit ? medUnit.name : m.unitId)}</div>
+                      <div class="text-[10px] font-mono text-slate-400">${escapeHtml(m.unitId)}</div>
+                    </td>
                     <td class="p-3.5">
                       <div class="font-bold text-slate-900">${m.productName}</div>
                       <div class="text-[11px] text-slate-400">${m.activeIngredient || '-'}</div>
@@ -16990,15 +17004,40 @@ function calculateHarvestCycleCosts(unitId, batchId, harvestDate, totalKg, fishC
 
   const costFingerlings = Math.round(fishHarvested * unitPrice);
 
+  // Helper para normalizar fecha a YYYY-MM-DD (soporta DD/MM/YYYY legado)
+  const normDate = (d) => {
+    const s = String(d || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const dm = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (dm) return `${dm[3]}-${dm[2]}-${dm[1]}`;
+    return s;
+  };
+  const normStockingDate = normDate(stockingDate);
+  const normHarvestDate = normDate(hDate);
+  const unitObj = (appData.units || []).find(u => u.id === unitId);
+  const targetUnitId = String(unitId || '').trim();
+  const targetUnitName = unitObj ? String(unitObj.name || '').trim().toLowerCase() : '';
+
   // 3. Costo de Alimento Concentrado
   // REGLA: ÚNICA Y EXCLUSIVAMENTE con los ingresos/raciones registradas en este estanque en el ciclo.
   // Si no hay raciones registradas para esta unidad, es estrictamente $ 0 (sin proyecciones teóricas).
   const feedsInCycle = (appData.feedings || []).filter(f => {
-    return f.unitId === unitId && (!stockingDate || f.date >= stockingDate) && f.date <= hDate;
+    const fUid = String(f.unitId || '').trim();
+    const matchesUnit = (fUid === targetUnitId) || (targetUnitName && fUid.toLowerCase() === targetUnitName);
+    if (!matchesUnit) return false;
+    const fDate = normDate(f.date);
+    return (!normStockingDate || !fDate || fDate >= normStockingDate) && (!normHarvestDate || !fDate || fDate <= normHarvestDate);
   });
 
   const recordedFeedKg = feedsInCycle.reduce((s, f) => s + (parseFloat(f.kg) || 0), 0);
-  const recordedFeedCost = feedsInCycle.reduce((s, f) => s + ((parseFloat(f.kg) || 0) * (parseFloat(f.costPerKg) || 0)), 0);
+  const recordedFeedCost = feedsInCycle.reduce((s, f) => {
+    let cpk = parseFloat(f.costPerKg) || 0;
+    if (cpk <= 0 && f.feedBrand) {
+      const invMatch = (appData.inventory || []).find(i => (i.name || '').toLowerCase().trim() === String(f.feedBrand).toLowerCase().trim());
+      if (invMatch) cpk = parseFloat(invMatch.costPerKg) || parseFloat(invMatch.costPerUnit) || 0;
+    }
+    return s + ((parseFloat(f.kg) || 0) * cpk);
+  }, 0);
 
   const costFeed = Math.round(recordedFeedCost);
   const estimatedFeedKg = Math.round(recordedFeedKg * 10) / 10;
