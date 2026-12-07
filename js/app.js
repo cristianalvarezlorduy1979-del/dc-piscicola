@@ -8783,9 +8783,19 @@ function renderAlimentacion() {
                   <td class="p-3.5 font-bold text-slate-800">${formatCurrency(f.kg * (f.costPerKg || 4200))}</td>
                   <td class="p-3.5 text-slate-500">${f.notes || '-'}</td>
                   <td class="p-3.5 text-center whitespace-nowrap">
-                    <button onclick="deleteFeedingRecord('${f.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="Eliminar suministro y restituir kilos a bodega">
-                      <i class="fa-solid fa-trash-can text-xs"></i>
-                    </button>
+                    <div class="inline-flex items-center justify-center gap-1">
+                      <button onclick="openViewFeedingModal('${f.id}')" class="p-1.5 text-slate-400 hover:text-cyan-700 hover:bg-cyan-50 rounded-lg transition cursor-pointer" title="Visualizar detalle del suministro">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                      </button>
+                      ${isMasterUser() ? `
+                        <button onclick="openEditFeedingModal('${f.id}')" class="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition cursor-pointer" title="Editar suministro y ajustar bodega">
+                          <i class="fa-solid fa-pen-to-square text-xs"></i>
+                        </button>
+                        <button onclick="deleteFeedingRecord('${f.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer" title="Eliminar suministro y restituir kilos a bodega">
+                          <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                      ` : ''}
+                    </div>
                   </td>
                 </tr>
               `).join('')}
@@ -8797,6 +8807,280 @@ function renderAlimentacion() {
   `;
 
   container.innerHTML = html;
+}
+
+function openViewFeedingModal(feedId) {
+  const feed = (appData.feedings || []).find(f => f.id === feedId);
+  if (!feed) return;
+
+  const unit = (appData.units || []).find(u => u.id === feed.unitId);
+  const unitMetrics = unit ? getUnitMetrics(unit) : null;
+  const unitName = unit ? `${unit.name} (${unit.id})` : (feed.unitId || '-');
+  const kgVal = parseFloat(feed.kg) || 0;
+  const costPerKgVal = parseFloat(feed.costPerKg) || 4200;
+  const totalCostVal = Math.round(kgVal * costPerKgVal);
+  const rationsVal = parseInt(feed.rationTimes, 10) || 3;
+  const kgPerRation = rationsVal > 0 ? (kgVal / rationsVal) : kgVal;
+
+  const badge = document.getElementById('view-feed-badge');
+  const sub = document.getElementById('view-feed-sub');
+  const body = document.getElementById('view-feed-body');
+  const editBtn = document.getElementById('btn-view-feed-edit');
+
+  if (badge) badge.innerText = feed.id;
+  if (sub) sub.innerText = `${unitName} • ${formatDate(feed.date)}`;
+
+  if (body) {
+    body.innerHTML = `
+      <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+        <div>
+          <span class="text-[10px] uppercase font-bold text-slate-400 block">Fecha Suministro</span>
+          <span class="font-extrabold text-slate-900 text-sm">${formatDate(feed.date)}</span>
+        </div>
+        <div>
+          <span class="text-[10px] uppercase font-bold text-slate-400 block">Unidad Productiva</span>
+          <span class="font-extrabold text-sky-700 text-sm">${escapeHtml(unitName)}</span>
+          ${unitMetrics && unitMetrics.hasBatch ? `<span class="block text-[10px] text-slate-500 font-semibold mt-0.5">Lote ${escapeHtml(unitMetrics.batch.id)} • ${escapeHtml(unitMetrics.batch.species)}</span>` : ''}
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500 font-semibold">Concentrado / Marca:</span>
+          <strong class="text-slate-900 font-black">${escapeHtml(feed.feedBrand || '-')}</strong>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500 font-semibold">Proteína Bruta (% PB):</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black">${feed.proteinPct || 32}%</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500 font-semibold">Cantidad Suministrada:</span>
+          <strong class="text-slate-900 font-black text-sm">${formatNumber(kgVal, 2)} kg</strong>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500 font-semibold">Raciones al Día:</span>
+          <strong class="text-slate-800">${rationsVal} raciones (${formatNumber(kgPerRation, 2)} kg/ración)</strong>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-500 font-semibold">Costo Unitario ($/kg):</span>
+          <strong class="text-slate-800">${formatCurrency(costPerKgVal)} / kg</strong>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-r from-slate-900 to-cyan-950 p-4 rounded-2xl text-white flex items-center justify-between">
+        <div>
+          <span class="text-[10px] text-cyan-300 uppercase font-bold tracking-wider block">Total Invertido</span>
+          <span class="text-[11px] text-slate-300">${formatNumber(kgVal, 2)} kg × ${formatCurrency(costPerKgVal)}</span>
+        </div>
+        <span class="text-xl font-black text-amber-400">${formatCurrency(totalCostVal)}</span>
+      </div>
+
+      <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Observaciones</span>
+        <p class="text-slate-700 font-medium">${escapeHtml(feed.notes || 'Sin observaciones registradas.')}</p>
+      </div>
+    `;
+  }
+
+  if (editBtn) {
+    if (isMasterUser()) {
+      editBtn.classList.remove('hidden');
+      editBtn.onclick = () => {
+        closeModal('modal-view-feeding');
+        openEditFeedingModal(feed.id);
+      };
+    } else {
+      editBtn.classList.add('hidden');
+    }
+  }
+
+  openModal('modal-view-feeding');
+}
+
+function openEditFeedingModal(feedId) {
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite.', 'warning');
+    return;
+  }
+  const feed = (appData.feedings || []).find(f => f.id === feedId);
+  if (!feed) return;
+
+  openModal('modal-edit-feeding');
+
+  const badge = document.getElementById('edit-feed-badge');
+  if (badge) badge.innerText = feed.id;
+
+  const idInput = document.getElementById('edit-feed-id');
+  const unitSelect = document.getElementById('edit-feed-unit-id');
+  const dateInput = document.getElementById('edit-feed-date');
+  const kgInput = document.getElementById('edit-feed-kg');
+  const brandSelect = document.getElementById('edit-feed-brand-select');
+  const proteinInput = document.getElementById('edit-feed-protein');
+  const costInput = document.getElementById('edit-feed-cost');
+  const rationsInput = document.getElementById('edit-feed-rations');
+  const notesInput = document.getElementById('edit-feed-notes');
+
+  if (idInput) idInput.value = feed.id;
+
+  if (unitSelect) {
+    const units = appData.units || [];
+    let opts = units.map(u => `<option value="${u.id}">${escapeHtml(u.name)} (${u.id})</option>`).join('');
+    if (feed.unitId && !units.some(u => u.id === feed.unitId)) {
+      opts = `<option value="${escapeHtml(feed.unitId)}">${escapeHtml(feed.unitId)}</option>` + opts;
+    }
+    unitSelect.innerHTML = opts;
+    unitSelect.value = feed.unitId || (units[0] ? units[0].id : '');
+  }
+
+  if (brandSelect) {
+    const feedItems = (appData.inventory || []).filter(i => isAlimentoCategory(i.category));
+    let opts = feedItems.map(i => `<option value="${escapeHtml(i.name)}">${escapeHtml(i.name)} (Stock: ${formatNumber(i.currentStockKg || 0, 1)} kg)</option>`).join('');
+    const hasCurrentBrand = feedItems.some(i => (i.name || '').toLowerCase().trim() === (feed.feedBrand || '').toLowerCase().trim());
+    if (feed.feedBrand && !hasCurrentBrand) {
+      opts = `<option value="${escapeHtml(feed.feedBrand)}">${escapeHtml(feed.feedBrand)} (Registro actual)</option>` + opts;
+    }
+    brandSelect.innerHTML = opts || `<option value="${escapeHtml(feed.feedBrand || 'Concentrado')}">${escapeHtml(feed.feedBrand || 'Concentrado')}</option>`;
+    const matchedItem = feedItems.find(i => (i.name || '').toLowerCase().trim() === (feed.feedBrand || '').toLowerCase().trim());
+    brandSelect.value = matchedItem ? matchedItem.name : (feed.feedBrand || '');
+  }
+
+  if (dateInput) dateInput.value = feed.date || new Date().toISOString().slice(0, 10);
+  if (kgInput) kgInput.value = feed.kg || 0;
+  if (proteinInput) proteinInput.value = feed.proteinPct || 32;
+  if (costInput) costInput.value = formatCurrency(feed.costPerKg || 4200);
+  if (rationsInput) rationsInput.value = feed.rationTimes || 3;
+  if (notesInput) notesInput.value = feed.notes || '';
+
+  updateEditFeedTotalPreview();
+}
+
+function onEditFeedInventorySelect(brandName) {
+  const item = (appData.inventory || []).find(i => i.name === brandName || i.id === brandName);
+  if (!item) return;
+  const proteinInput = document.getElementById('edit-feed-protein');
+  const costInput = document.getElementById('edit-feed-cost');
+  if (proteinInput && item.proteinPct) proteinInput.value = item.proteinPct;
+  if (costInput && (item.costPerKg || item.costPerUnit)) costInput.value = formatCurrency(item.costPerKg || item.costPerUnit);
+  updateEditFeedTotalPreview();
+}
+
+function updateEditFeedTotalPreview() {
+  const kg = parseFloat(document.getElementById('edit-feed-kg')?.value) || 0;
+  const cost = parseCurrency(document.getElementById('edit-feed-cost')?.value) || 0;
+  const totalEl = document.getElementById('edit-feed-total-preview');
+  if (totalEl) totalEl.innerText = formatCurrency(Math.round(kg * cost));
+}
+
+function submitEditFeeding(event) {
+  if (event) event.preventDefault();
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite.', 'warning');
+    return;
+  }
+
+  const feedId = document.getElementById('edit-feed-id')?.value || '';
+  const feed = (appData.feedings || []).find(f => f.id === feedId);
+  if (!feed) return;
+
+  const newUnitId = document.getElementById('edit-feed-unit-id')?.value || feed.unitId;
+  const newDate = document.getElementById('edit-feed-date')?.value || feed.date;
+  const newKg = parseFloat(document.getElementById('edit-feed-kg')?.value) || 0;
+  const newBrand = document.getElementById('edit-feed-brand-select')?.value || feed.feedBrand;
+  const newProtein = parseFloat(document.getElementById('edit-feed-protein')?.value) || 32;
+  const newCostPerKg = parseCurrency(document.getElementById('edit-feed-cost')?.value) || 0;
+  const newRations = parseInt(document.getElementById('edit-feed-rations')?.value, 10) || 3;
+  const newNotes = (document.getElementById('edit-feed-notes')?.value || '').trim();
+
+  if (!newUnitId || newKg <= 0) {
+    showNotification('Ingrese una unidad y una cantidad de kilos válida mayor a cero.', 'warning');
+    return;
+  }
+
+  const oldKg = parseFloat(feed.kg) || 0;
+  const oldBrand = feed.feedBrand || '';
+
+  // 1. Reconciliar inventario en bodega: devolver kilos anteriores y descontar los nuevos
+  const findFeedInv = (name) => (appData.inventory || []).find(i =>
+    (i.name && i.name.toLowerCase().trim() === (name || '').toLowerCase().trim()) ||
+    (isAlimentoCategory(i.category) && (i.name || '').toLowerCase().includes((name || '').toLowerCase().trim()))
+  );
+
+  const oldInvItem = findFeedInv(oldBrand);
+  if (oldInvItem) {
+    oldInvItem.currentStockKg = (parseFloat(oldInvItem.currentStockKg) || 0) + oldKg;
+    oldInvItem.currentStock = oldInvItem.currentStockKg;
+  }
+
+  const newInvItem = findFeedInv(newBrand);
+  if (newInvItem) {
+    newInvItem.currentStockKg = Math.max(0, (parseFloat(newInvItem.currentStockKg) || 0) - newKg);
+    newInvItem.currentStock = newInvItem.currentStockKg;
+  }
+
+  // 2. Actualizar movimiento asociado en Kárdex
+  if (!appData.inventoryMovements) appData.inventoryMovements = [];
+  const mov = appData.inventoryMovements.find(m => m.reference && m.reference.includes(feed.id));
+  if (mov) {
+    mov.date = newDate;
+    if (newInvItem) {
+      mov.itemId = newInvItem.id;
+      mov.itemName = newInvItem.name;
+    } else {
+      mov.itemName = newBrand;
+    }
+    mov.quantity = newKg;
+    mov.unitCost = newCostPerKg;
+    mov.totalCost = Math.round(newKg * newCostPerKg);
+    mov.destination = `Unidad ${newUnitId}`;
+    mov.notes = `Ración suministrada en ${newUnitId} (${newRations} veces/día) - ${newNotes || 'Operación diaria'}`;
+  } else if (newInvItem) {
+    appData.inventoryMovements.push({
+      id: `MOV-${Date.now().toString().slice(-5)}`,
+      date: newDate,
+      type: 'salida',
+      category: 'alimento',
+      itemId: newInvItem.id,
+      itemName: newInvItem.name,
+      quantity: newKg,
+      unit: 'kg',
+      unitCost: newCostPerKg,
+      totalCost: Math.round(newKg * newCostPerKg),
+      reference: `Alimentación ${feed.id}`,
+      destination: `Unidad ${newUnitId}`,
+      balanceAfter: newInvItem.currentStockKg,
+      notes: `Ración suministrada en ${newUnitId} (${newRations} veces/día) - ${newNotes || 'Operación diaria'}`
+    });
+  }
+
+  // 3. Actualizar registro de alimentación
+  feed.unitId = newUnitId;
+  feed.date = newDate;
+  feed.feedBrand = newBrand;
+  feed.proteinPct = newProtein;
+  feed.kg = newKg;
+  feed.costPerKg = newCostPerKg;
+  feed.rationTimes = newRations;
+  feed.notes = newNotes;
+
+  if (typeof recalculateKardexBalances === 'function') {
+    recalculateKardexBalances();
+  }
+
+  if (appData.activeCompanyId && appData.companyStores && appData.companyStores[appData.activeCompanyId]) {
+    const store = appData.companyStores[appData.activeCompanyId];
+    store.feedings = (appData.feedings || []).map(f => ({ ...f }));
+    store.inventory = (appData.inventory || []).map(i => ({ ...i }));
+    store.inventoryMovements = (appData.inventoryMovements || []).map(m => ({ ...m }));
+  }
+
+  PiscicolaStorage.save(appData);
+  if (typeof PiscicolaStorage.syncPut === 'function') {
+    PiscicolaStorage.syncPut('feedings', feed.id, feed);
+  }
+
+  closeModal('modal-edit-feeding');
+  renderApp();
+  showNotification(`Suministro ${feed.id} actualizado (${newKg} kg en ${newUnitId}). Bodega y Kárdex sincronizados.`, 'success');
 }
 
 function deleteFeedingRecord(feedId) {
@@ -14638,7 +14922,7 @@ window.resetNewModalForm = resetNewModalForm;
 
 function openModal(modalId) {
   const masterOnlyModals = [
-    'modal-new-stocking', 'modal-edit-batch', 'modal-quick-feed', 'modal-new-biometry', 'modal-edit-biometry',
+    'modal-new-stocking', 'modal-edit-batch', 'modal-quick-feed', 'modal-edit-feeding', 'modal-new-biometry', 'modal-edit-biometry',
     'modal-new-treatment', 'modal-new-mortality', 'modal-edit-mortality', 'modal-new-purchase', 'modal-edit-purchase', 'modal-new-expense', 'modal-new-payroll-payment',
     'modal-new-inventory-item', 'modal-inventory-entry', 'modal-edit-inventory-item',
     'modal-transfer-fish', 'modal-edit-unit-dimensions', 'modal-new-harvest', 'modal-new-sale',
@@ -16535,6 +16819,9 @@ function renderCosechas() {
                             <i class="fa-solid fa-file-invoice"></i>
                           </button>
                           ${isMasterUser() ? `
+                            <button onclick="openEditHarvestModal('${h.id}')" class="p-1.5 bg-white hover:bg-amber-50 text-amber-600 border border-slate-200 hover:border-amber-300 rounded-lg transition shadow-2xs cursor-pointer" title="Editar Cosecha y Estructura de Costos">
+                              <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
                             <button onclick="deleteHarvestRecord('${h.id}')" class="p-1.5 bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-300 rounded-lg transition shadow-2xs cursor-pointer" title="Eliminar Cosecha">
                               <i class="fa-solid fa-trash-can"></i>
                             </button>
@@ -16834,6 +17121,13 @@ function openNewHarvestModal(preselectedUnitId = null, preselectedBatchId = null
   // Abrir y limpiar el modal primero para que resetNewModalForm no borre los costos calculados
   openModal('modal-new-harvest');
 
+  const editIdInput = document.getElementById('harvest-edit-id');
+  const modalTitle = document.getElementById('harvest-modal-title');
+  const submitBtn = document.getElementById('harvest-modal-submit-btn');
+  if (editIdInput) editIdInput.value = '';
+  if (modalTitle) modalTitle.innerText = 'Registrar Cosecha & Liquidación de Costos';
+  if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar Cosecha & Liquidar';
+
   const unitSelect = document.getElementById('harvest-unit-id');
   const batchSelect = document.getElementById('harvest-batch-id');
   const dateInput = document.getElementById('harvest-date');
@@ -16864,6 +17158,120 @@ function openNewHarvestModal(preselectedUnitId = null, preselectedBatchId = null
   }
 
   onHarvestUnitSelectChange(unitSelect.value, preselectedBatchId);
+}
+
+function openEditHarvestModal(harvestId) {
+  if (!isMasterUser()) {
+    showNotification('Acceso de Solo Lectura: Tu cuenta es de perfil Lite. No tienes permisos para modificar datos.', 'warning');
+    return;
+  }
+  const harvest = (appData.harvests || []).find(h => h.id === harvestId);
+  if (!harvest) return;
+
+  openModal('modal-new-harvest');
+
+  const editIdInput = document.getElementById('harvest-edit-id');
+  const modalTitle = document.getElementById('harvest-modal-title');
+  const submitBtn = document.getElementById('harvest-modal-submit-btn');
+  if (editIdInput) editIdInput.value = harvest.id;
+  if (modalTitle) modalTitle.innerText = `Editar Cosecha (${harvest.id}) & Liquidación de Costos`;
+  if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar Cambios de la Cosecha';
+
+  const unitSelect = document.getElementById('harvest-unit-id');
+  const batchSelect = document.getElementById('harvest-batch-id');
+  const dateInput = document.getElementById('harvest-date');
+  const typeSelect = document.getElementById('harvest-type');
+
+  if (dateInput) dateInput.value = harvest.date || new Date().toISOString().slice(0, 10);
+  if (typeSelect) typeSelect.value = harvest.harvestType || 'total';
+
+  const units = appData.units || [];
+  if (unitSelect) {
+    let opts = units.map(u => {
+      const isGeo = (u.type === 'geomembrana');
+      const m = getUnitMetrics(u);
+      const badge = m.hasBatch ? `[Lote: ${m.batch.id}]` : '[Sin lote activo]';
+      return `<option value="${u.id}">${u.name} (${isGeo ? 'Geomembrana' : 'Estanque'}) - ${badge}</option>`;
+    }).join('');
+    if (harvest.unitId && !units.some(u => u.id === harvest.unitId)) {
+      opts = `<option value="${escapeHtml(harvest.unitId)}">${escapeHtml(harvest.unitName || harvest.unitId)}</option>` + opts;
+    }
+    unitSelect.innerHTML = opts;
+    unitSelect.value = harvest.unitId;
+  }
+
+  // Poblar lotes de esa unidad (incluyendo lotes cosechados o el lote original de esta cosecha)
+  if (batchSelect) {
+    const candidateBatches = (appData.batches || []).filter(b => b.unitId === harvest.unitId || b.id === harvest.batchId);
+    if (candidateBatches.length === 0) {
+      batchSelect.innerHTML = `<option value="${escapeHtml(harvest.batchId || '')}">${harvest.batchId ? escapeHtml(harvest.batchId) : 'Sin lote registrado (Ciclo manual)'}</option>`;
+    } else {
+      batchSelect.innerHTML = candidateBatches.map(b =>
+        `<option value="${b.id}">${b.id} - ${b.species} (${formatDate(b.stockingDate)}) [${b.status}]</option>`
+      ).join('');
+    }
+    batchSelect.value = harvest.batchId || (candidateBatches[0] ? candidateBatches[0].id : '');
+  }
+
+  // Actualizar banner del ciclo sin sobreescribir aún los valores guardados
+  const batch = (appData.batches || []).find(b => b.id === harvest.batchId);
+  const unit = units.find(u => u.id === harvest.unitId);
+  const unitBadge = document.getElementById('harvest-unit-type-badge');
+  if (unitBadge && unit) {
+    unitBadge.innerText = unit.type === 'geomembrana' ? 'Geomembrana Circular' : 'Estanque en Tierra';
+    unitBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${unit.type === 'geomembrana' ? 'bg-cyan-100 text-cyan-800' : 'bg-sky-100 text-sky-800'}`;
+  }
+  const stockDateEl = document.getElementById('harvest-cycle-stock-date');
+  const daysBadge = document.getElementById('harvest-cycle-days-badge');
+  const initialFishEl = document.getElementById('harvest-cycle-initial-fish');
+  const stockDate = harvest.stockingDate || (batch && batch.stockingDate) || '';
+  if (stockDateEl) stockDateEl.innerText = stockDate ? formatDate(stockDate) : '-';
+  if (daysBadge) daysBadge.innerText = `${harvest.cycleDays || 1} días de cultivo`;
+  if (initialFishEl) initialFishEl.innerText = `${formatNumber(harvest.initialStockedFish || (batch && batch.initialQuantity) || harvest.totalFishCount || 0, 0)} alevinos sembrados`;
+
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+
+  setVal('harvest-gutted-kg', harvest.guttedKg !== undefined ? harvest.guttedKg : (harvest.totalKg || ''));
+  setVal('harvest-gutted-pct', harvest.guttedPct !== undefined ? harvest.guttedPct : 10);
+  setVal('harvest-total-kg', harvest.totalKg || '');
+  setVal('harvest-fish-count', harvest.totalFishCount || '');
+  setVal('harvest-avg-weight', harvest.avgWeightGrams || '');
+  setVal('harvest-raw-avg-weight', harvest.rawAvgWeightGrams || '');
+
+  const costs = harvest.costs || {};
+  const cFingerlingsInput = document.getElementById('harvest-cost-fingerlings');
+  const cMortalityInput = document.getElementById('harvest-cost-mortality');
+  if (cFingerlingsInput) {
+    cFingerlingsInput.dataset.manualOverride = 'true';
+    cFingerlingsInput.value = formatCurrency(costs.fingerlingsCost || 0);
+  }
+  setVal('harvest-cost-feed', formatCurrency(costs.feedCost || 0));
+  setVal('harvest-cost-health', formatCurrency(costs.healthCost || 0));
+  setVal('harvest-cost-payroll', formatCurrency(costs.proratedPayroll || 0));
+  setVal('harvest-cost-expenses', formatCurrency(costs.proratedExpenses || 0));
+  if (cMortalityInput) {
+    cMortalityInput.dataset.manualOverride = 'true';
+    cMortalityInput.value = formatCurrency(costs.mortalityCost || 0);
+  }
+  const mortUnits = harvest.mortalityUnits || 0;
+  setVal('harvest-mortality-units', mortUnits);
+  const mortLabel = document.getElementById('harvest-mortality-units-label');
+  if (mortLabel) {
+    const uPrice = (batch && batch.fingerlingUnitPrice) ? batch.fingerlingUnitPrice : 90;
+    mortLabel.innerText = mortUnits > 0
+      ? `${formatNumber(mortUnits, 0)} peces × $ ${formatNumber(uPrice, 0)}`
+      : `0 peces ($ ${formatNumber(uPrice, 0)}/pez)`;
+  }
+
+  setVal('harvest-sale-price', formatCurrency(harvest.salePricePerKg || 0));
+  setVal('harvest-buyer', harvest.buyer || '');
+  setVal('harvest-responsible', harvest.responsible || '');
+  setVal('harvest-notes', harvest.notes || '');
+
+  onHarvestMetricsOrCostChange();
 }
 
 function onHarvestUnitSelectChange(unitId, preselectedBatchId = null) {
@@ -17308,6 +17716,102 @@ function saveHarvestRecord(event) {
   const responsible = document.getElementById('harvest-responsible').value.trim() || 'Administrador Piscícola';
   const notes = document.getElementById('harvest-notes').value.trim();
 
+  const editHarvestId = (document.getElementById('harvest-edit-id')?.value || '').trim();
+  if (!appData.harvests) appData.harvests = [];
+
+  if (editHarvestId) {
+    const existing = appData.harvests.find(h => h.id === editHarvestId);
+    if (!existing) {
+      showNotification('No se encontró la cosecha a editar.', 'error');
+      return;
+    }
+
+    const oldFishCount = parseInt(existing.totalFishCount, 10) || 0;
+    const oldType = existing.harvestType || 'total';
+
+    // Ajustar población o estado del lote si cambió cantidad o tipo
+    if (batch) {
+      if (oldType === 'parcial' && harvestType === 'parcial') {
+        const deltaFish = fishCount - oldFishCount;
+        if (deltaFish !== 0 && batch.currentQuantity !== undefined) {
+          batch.currentQuantity = Math.max(0, (parseInt(batch.currentQuantity, 10) || 0) - deltaFish);
+        }
+      } else if (oldType === 'parcial' && harvestType === 'total') {
+        batch.status = 'cosechado';
+        batch.harvestDate = harvestDate;
+        batch.harvestKg = totalKg;
+        batch.costPerKg = costPerKg;
+        if (unit) {
+          unit.status = 'descanso';
+          unit.activeBatchId = null;
+        }
+      } else if (oldType === 'total' && harvestType === 'total') {
+        batch.harvestDate = harvestDate;
+        batch.harvestKg = totalKg;
+        batch.costPerKg = costPerKg;
+      }
+    }
+
+    existing.date = harvestDate;
+    existing.unitId = unitId;
+    existing.unitName = unit ? unit.name : unitId;
+    existing.unitType = unit ? unit.type : existing.unitType || 'estanque';
+    existing.batchId = batchId || null;
+    existing.species = species;
+    existing.harvestType = harvestType;
+    existing.stockingDate = stockingDate;
+    existing.cycleDays = cycleDays;
+    existing.guttedKg = guttedKg;
+    existing.guttedPct = guttedPct;
+    existing.totalKg = totalKg;
+    existing.totalFishCount = fishCount;
+    existing.avgWeightGrams = avgWeightGrams;
+    existing.rawAvgWeightGrams = rawAvgWeightGrams;
+    existing.initialStockedFish = initialFish;
+    existing.survivalRatePct = survivalRatePct;
+    existing.mortalityUnits = mortalityUnits;
+    existing.costs = {
+      fingerlingsCost: cFingerlings,
+      feedCost: cFeed,
+      healthCost: cHealth,
+      proratedExpenses: cExpenses,
+      proratedPayroll: cPayroll,
+      mortalityCost: cMortality,
+      otherPurchases: cPurchases,
+      totalCost: totalCost
+    };
+    existing.costPerKg = costPerKg;
+    existing.costPerKgGutted = costPerKgGutted;
+    existing.salePricePerKg = salePricePerKg;
+    existing.totalRevenue = totalRevenue;
+    existing.grossProfit = grossProfit;
+    existing.profitMarginPct = profitMarginPct;
+    existing.buyer = buyer;
+    existing.responsible = responsible;
+    existing.notes = notes;
+    existing.updatedAt = new Date().toISOString();
+
+    if (appData.activeCompanyId && appData.companyStores && appData.companyStores[appData.activeCompanyId]) {
+      const store = appData.companyStores[appData.activeCompanyId];
+      store.harvests = appData.harvests.map(h => ({ ...h }));
+      store.batches = (appData.batches || []).map(b => ({ ...b }));
+      store.units = (appData.units || []).map(u => ({ ...u }));
+    }
+
+    PiscicolaStorage.save(appData);
+    if (typeof PiscicolaStorage.syncPut === 'function') {
+      PiscicolaStorage.syncPut('harvests', existing.id, existing);
+    }
+
+    const editIdField = document.getElementById('harvest-edit-id');
+    if (editIdField) editIdField.value = '';
+    closeModal('modal-new-harvest');
+    resetNewModalForm('modal-new-harvest');
+    renderApp();
+    showNotification(`¡Cosecha ${existing.id} actualizada con éxito! Kilos: ${formatNumber(totalKg, 1)} kg | Costo: ${formatCurrency(costPerKg)}/kg | Utilidad: ${formatCurrency(grossProfit)}.`, 'success');
+    return;
+  }
+
   const harvestId = `COS-${Date.now().toString().slice(-6)}`;
 
   const harvestRecord = {
@@ -17352,7 +17856,6 @@ function saveHarvestRecord(event) {
     recordedAt: new Date().toISOString()
   };
 
-  if (!appData.harvests) appData.harvests = [];
   appData.harvests.push(harvestRecord);
 
   // Unit and Batch status transitions
@@ -17395,9 +17898,21 @@ function openHarvestDetailModal(harvestId) {
   const bodyEl = document.getElementById('harvest-detail-body');
   const codeEl = document.getElementById('harvest-detail-code');
   const subEl = document.getElementById('harvest-detail-sub');
+  const editDetailBtn = document.getElementById('btn-harvest-detail-edit');
 
   if (codeEl) codeEl.innerText = `Acta de Liquidación: ${harvest.id}`;
   if (subEl) subEl.innerText = `${harvest.unitName} (${harvest.unitId}) | ${harvest.species} | ${formatDate(harvest.date)}`;
+  if (editDetailBtn) {
+    if (isMasterUser()) {
+      editDetailBtn.classList.remove('hidden');
+      editDetailBtn.onclick = () => {
+        closeModal('modal-harvest-detail');
+        openEditHarvestModal(harvest.id);
+      };
+    } else {
+      editDetailBtn.classList.add('hidden');
+    }
+  }
 
   const costs = harvest.costs || {
     fingerlingsCost: 0, feedCost: 0, healthCost: 0, proratedExpenses: 0, proratedPayroll: 0, otherPurchases: 0, totalCost: 0
@@ -23641,6 +24156,12 @@ if (typeof window !== 'undefined') {
   window.saveEditKardexMovement = saveEditKardexMovement;
   window.recalculateKardexBalances = recalculateKardexBalances;
   window.deleteFeedingRecord = deleteFeedingRecord;
+  window.openViewFeedingModal = openViewFeedingModal;
+  window.openEditFeedingModal = openEditFeedingModal;
+  window.onEditFeedInventorySelect = onEditFeedInventorySelect;
+  window.updateEditFeedTotalPreview = updateEditFeedTotalPreview;
+  window.submitEditFeeding = submitEditFeeding;
+  window.openEditHarvestModal = openEditHarvestModal;
   window.deleteMedicationRecord = deleteMedicationRecord;
 
   // Control de Mortalidades
