@@ -6167,7 +6167,6 @@ function renderSiembras() {
                       <span class="px-2 py-0.5 rounded font-bold ${unit && unit.type === 'geomembrana' ? 'bg-cyan-100 text-cyan-800' : 'bg-slate-100 text-slate-800'}">
                         ${escapeHtml(unit ? unit.name : b.unitId)}
                       </span>
-                      <span class="block text-[10px] text-slate-400 font-mono mt-0.5">${escapeHtml(b.unitId)}</span>
                     </td>
                     <td class="p-3.5 font-bold text-slate-800">${b.species}</td>
                     <td class="p-3.5">${formatDate(b.stockingDate)}</td>
@@ -8777,10 +8776,7 @@ function renderAlimentacion() {
                 return `
                 <tr class="hover:bg-slate-50/80 transition">
                   <td class="p-3.5 font-semibold text-slate-900 whitespace-nowrap">${formatDate(f.date)}</td>
-                  <td class="p-3.5 whitespace-nowrap">
-                    <div class="font-bold text-sky-700">${escapeHtml(feedUnit ? feedUnit.name : f.unitId)}</div>
-                    <div class="text-[10px] font-mono text-slate-400">${escapeHtml(f.unitId)}</div>
-                  </td>
+                  <td class="p-3.5 font-bold text-sky-700 whitespace-nowrap">${escapeHtml(feedUnit ? feedUnit.name : f.unitId)}</td>
                   <td class="p-3.5 font-medium text-slate-800">${f.feedBrand}</td>
                   <td class="p-3.5 font-bold text-emerald-600">${f.proteinPct}%</td>
                   <td class="p-3.5 font-black text-slate-900">${f.kg} kg</td>
@@ -8821,7 +8817,7 @@ function openViewFeedingModal(feedId) {
 
   const unit = (appData.units || []).find(u => u.id === feed.unitId);
   const unitMetrics = unit ? getUnitMetrics(unit) : null;
-  const unitName = unit ? `${unit.name} (${unit.id})` : (feed.unitId || '-');
+  const unitName = unit ? unit.name : (feed.unitId || '-');
   const kgVal = parseFloat(feed.kg) || 0;
   const costPerKgVal = parseFloat(feed.costPerKg) || 4200;
   const totalCostVal = Math.round(kgVal * costPerKgVal);
@@ -8930,7 +8926,7 @@ function openEditFeedingModal(feedId) {
 
   if (unitSelect) {
     const units = appData.units || [];
-    let opts = units.map(u => `<option value="${u.id}">${escapeHtml(u.name)} (${u.id})</option>`).join('');
+    let opts = units.map(u => `<option value="${u.id}">${escapeHtml(u.name)} (${u.type === 'geomembrana' ? 'Geomembrana' : 'Estanque'})</option>`).join('');
     if (feed.unitId && !units.some(u => u.id === feed.unitId)) {
       opts = `<option value="${escapeHtml(feed.unitId)}">${escapeHtml(feed.unitId)}</option>` + opts;
     }
@@ -9198,10 +9194,7 @@ function renderBiometrias() {
                       </button>
                     </td>
                     <td class="p-3.5 font-semibold text-slate-900 whitespace-nowrap">${formatDate(b.date)}</td>
-                    <td class="p-3.5 whitespace-nowrap">
-                      <div class="font-black text-cyan-700">${escapeHtml(bioUnit ? bioUnit.name : b.unitId)}</div>
-                      <div class="text-[10px] font-mono text-slate-400">${escapeHtml(b.unitId)}</div>
-                    </td>
+                    <td class="p-3.5 font-black text-cyan-700 whitespace-nowrap">${escapeHtml(bioUnit ? bioUnit.name : b.unitId)}</td>
                     <td class="p-3.5 whitespace-nowrap">${b.sampleCount} peces</td>
                     <td class="p-3.5 font-black text-emerald-600 text-sm whitespace-nowrap">${currentWeight} g</td>
                     <td class="p-3.5 whitespace-nowrap">${b.avgLengthCm ? `${b.avgLengthCm} cm` : '-'}</td>
@@ -9538,10 +9531,7 @@ function renderSanidad() {
                   <tr class="hover:bg-slate-50/80 transition">
                     <td class="p-3.5 font-bold text-slate-800">${m.id}</td>
                     <td class="p-3.5 font-semibold text-slate-900">${formatDate(m.date)}</td>
-                    <td class="p-3.5 whitespace-nowrap">
-                      <div class="font-black text-cyan-700">${escapeHtml(medUnit ? medUnit.name : m.unitId)}</div>
-                      <div class="text-[10px] font-mono text-slate-400">${escapeHtml(m.unitId)}</div>
-                    </td>
+                    <td class="p-3.5 font-black text-cyan-700 whitespace-nowrap">${escapeHtml(medUnit ? medUnit.name : m.unitId)}</td>
                     <td class="p-3.5">
                       <div class="font-bold text-slate-900">${m.productName}</div>
                       <div class="text-[11px] text-slate-400">${m.activeIngredient || '-'}</div>
@@ -16771,10 +16761,8 @@ function renderCosechas() {
                       <!-- Unidad & Lote -->
                       <td class="p-3.5">
                         <div class="flex items-center gap-1.5">
-                          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isGeo ? 'bg-cyan-100 text-cyan-800' : 'bg-sky-100 text-sky-800'}">
-                            ${h.unitId}
-                          </span>
-                          <span class="font-bold text-slate-800">${h.unitName || h.unitId}</span>
+                          <span class="w-2 h-2 rounded-full ${isGeo ? 'bg-cyan-500' : 'bg-sky-500'} shrink-0"></span>
+                          <span class="font-bold text-slate-800">${escapeHtml(h.unitName || h.unitId)}</span>
                         </div>
                         <div class="text-[11px] text-slate-500 mt-0.5 font-medium">Lote: <strong class="text-slate-700">${h.batchId || 'Sin lote'}</strong></div>
                       </td>
@@ -17940,7 +17928,7 @@ function openHarvestDetailModal(harvestId) {
   const editDetailBtn = document.getElementById('btn-harvest-detail-edit');
 
   if (codeEl) codeEl.innerText = `Acta de Liquidación: ${harvest.id}`;
-  if (subEl) subEl.innerText = `${harvest.unitName} (${harvest.unitId}) | ${harvest.species} | ${formatDate(harvest.date)}`;
+  if (subEl) subEl.innerText = `${harvest.unitName} | ${harvest.species} | ${formatDate(harvest.date)}`;
   if (editDetailBtn) {
     if (isMasterUser()) {
       editDetailBtn.classList.remove('hidden');
