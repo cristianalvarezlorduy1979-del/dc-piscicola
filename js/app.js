@@ -4614,12 +4614,12 @@ function openUnitDetail(unitId) {
     </div>
   `;
 
-  // Filter specific feeds, biometries, medications, mortalities, and transfers for this unit
-  const unitFeedings = appData.feedings.filter(f => f.unitId === unit.id);
-  const unitBiometries = appData.biometries.filter(b => b.unitId === unit.id);
-  const unitMedications = appData.medications.filter(m => m.unitId === unit.id);
-  const unitMortalities = (appData.mortalities || []).filter(mt => mt.unitId === unit.id);
-  const unitTransfers = (appData.transfers || []).filter(t => t.originUnitId === unit.id || t.destUnitId === unit.id);
+  // Filter specific feeds, biometries, medications, mortalities, and transfers for this unit (última fecha primero)
+  const unitFeedings = sortByLatestDate((appData.feedings || []).filter(f => f.unitId === unit.id), 'date');
+  const unitBiometries = sortByLatestDate((appData.biometries || []).filter(b => b.unitId === unit.id), 'date');
+  const unitMedications = sortByLatestDate((appData.medications || []).filter(m => m.unitId === unit.id), 'date');
+  const unitMortalities = sortByLatestDate((appData.mortalities || []).filter(mt => mt.unitId === unit.id), 'date');
+  const unitTransfers = sortByLatestDate((appData.transfers || []).filter(t => t.originUnitId === unit.id || t.destUnitId === unit.id), 'date');
 
   let html = `
     <div class="space-y-6">
@@ -6153,7 +6153,7 @@ function renderSiembras() {
                     </div>
                   </td>
                 </tr>
-              ` : appData.batches.map(b => {
+              ` : sortByLatestDate(appData.batches || [], 'stockingDate').map(b => {
                 const unit = appData.units.find(u => u.id === b.unitId);
                 const days = daysBetween(b.stockingDate, new Date().toISOString().slice(0, 10));
                 const currentCount = (b.initialQuantity || 0) - (b.totalMortality || 0);
@@ -8771,7 +8771,7 @@ function renderAlimentacion() {
                     </div>
                   </td>
                 </tr>
-              ` : appData.feedings.slice().reverse().map(f => {
+              ` : sortByLatestDate(appData.feedings || [], 'date').map(f => {
                 const feedUnit = (appData.units || []).find(u => u.id === f.unitId);
                 return `
                 <tr class="hover:bg-slate-50/80 transition">
@@ -9182,7 +9182,7 @@ function renderBiometrias() {
                     </div>
                   </td>
                 </tr>
-              ` : appData.biometries.slice().reverse().map(b => {
+              ` : sortByLatestDate(appData.biometries || [], 'date').map(b => {
                 const currentWeight = b.avgWeightGrams != null ? b.avgWeightGrams : (b.averageWeightGrams || 0);
                 const bioUnit = (appData.units || []).find(u => u.id === b.unitId);
                 return `
@@ -9522,7 +9522,7 @@ function renderSanidad() {
                     </div>
                   </td>
                 </tr>
-              ` : appData.medications.slice().reverse().map(m => {
+              ` : sortByLatestDate(appData.medications || [], 'date').map(m => {
                 const isUnderWithdrawal = m.withdrawalEnd && m.withdrawalEnd >= todayStr && m.withdrawalDays > 0;
                 const daysLeft = isUnderWithdrawal ? daysBetween(todayStr, m.withdrawalEnd) : 0;
                 const medUnit = (appData.units || []).find(u => u.id === m.unitId);
@@ -10492,7 +10492,7 @@ function renderInventario() {
   const feedBagsTotal = Math.floor(totalFeedStockKg / 40);
 
   // Filter items based on active tab and search query
-  let filteredItems = appData.inventory.filter(item => {
+  let filteredItems = sortAlphabeticallyBy(appData.inventory.filter(item => {
     if (activeInventoryTab === 'alimentos' && !isAlimentoCategory(item.category)) return false;
     if (activeInventoryTab === 'medicamentos' && !isMedicamentoCategory(item.category)) return false;
     if (activeInventoryTab === 'otros' && (isAlimentoCategory(item.category) || isMedicamentoCategory(item.category))) return false;
@@ -10506,10 +10506,10 @@ function renderInventario() {
       return name.includes(q) || brand.includes(q) || cat.includes(q) || ingredient.includes(q) || location.includes(q);
     }
     return true;
-  });
+  }), item => item.name);
 
-  // Filter movements for Kardex
-  let filteredMovements = (appData.inventoryMovements || []).slice().reverse().filter(mov => {
+  // Filter movements for Kardex (ordenado siempre por fecha más reciente primero)
+  let filteredMovements = sortByLatestDate((appData.inventoryMovements || []).filter(mov => {
     if (kardexTypeFilter !== 'todos' && mov.type !== kardexTypeFilter) return false;
     if (kardexItemFilter !== 'todos' && (mov.itemName || '').toLowerCase().trim() !== kardexItemFilter.toLowerCase().trim() && (mov.itemId || '') !== kardexItemFilter) return false;
     if (inventorySearchQuery) {
@@ -10520,7 +10520,7 @@ function renderInventario() {
              (mov.notes || '').toLowerCase().includes(q);
     }
     return true;
-  });
+  }), 'date');
 
   let html = `
     <div class="space-y-6">
@@ -10682,7 +10682,7 @@ function renderInventario() {
               <!-- Filtro por Insumo -->
               <select onchange="onKardexItemFilterChange(this.value)" class="p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:bg-white transition cursor-pointer">
                 <option value="todos" ${kardexItemFilter === 'todos' ? 'selected' : ''}>📦 Todos los Insumos (${appData.inventory.length})</option>
-                ${appData.inventory.map(inv => `
+                ${sortAlphabeticallyBy(appData.inventory, inv => inv.name).map(inv => `
                   <option value="${escapeHtml(inv.name)}" ${kardexItemFilter.toLowerCase() === (inv.name || '').toLowerCase() ? 'selected' : ''}>${escapeHtml(inv.name)}</option>
                 `).join('')}
               </select>
@@ -11859,17 +11859,24 @@ function matchesFinanceFilter(record, type) {
 
 function groupRecordsByDate(records) {
   const groups = {};
-  records.forEach(r => {
-    const d = (r.date || '').slice(0, 10) || 'Sin fecha';
+  (records || []).forEach(r => {
+    const d = normalizeSortableDate(r && r.date) || 'Sin fecha';
     if (!groups[d]) groups[d] = [];
     groups[d].push(r);
   });
-  const sortedDates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
-  return sortedDates.map(d => ({
-    date: d,
-    items: groups[d],
-    daySubtotal: groups[d].reduce((sum, item) => sum + (parseFloat(item.totalAmount || item.amount || item.netPaid) || 0), 0)
-  }));
+  const sortedDates = Object.keys(groups).sort((a, b) => {
+    if (a === 'Sin fecha') return 1;
+    if (b === 'Sin fecha') return -1;
+    return b.localeCompare(a);
+  });
+  return sortedDates.map(d => {
+    const dayItems = sortByLatestDate(groups[d], 'date');
+    return {
+      date: d,
+      items: dayItems,
+      daySubtotal: dayItems.reduce((sum, item) => sum + (parseFloat(item.totalAmount || item.amount || item.netPaid) || 0), 0)
+    };
+  });
 }
 
 function renderFinanzas() {
@@ -12210,10 +12217,10 @@ function buildPurchaseInventoryOptions(selectedValue = '') {
 
   let html = `<option value="">-- Seleccionar Insumo del Catálogo * --</option>`;
 
-  const feeds = inventory.filter(i => isAlimentoCategory(i.category));
-  const meds = inventory.filter(i => isMedicamentoCategory(i.category));
-  const alevinos = inventory.filter(i => isAlevinoCategory(i.category) || (!isAlimentoCategory(i.category) && !isMedicamentoCategory(i.category) && String(i.name || '').toLowerCase().includes('alevin')));
-  const others = inventory.filter(i => !isAlimentoCategory(i.category) && !isMedicamentoCategory(i.category) && !isAlevinoCategory(i.category) && !String(i.name || '').toLowerCase().includes('alevin'));
+  const feeds = sortAlphabeticallyBy(inventory.filter(i => isAlimentoCategory(i.category)), i => i.name);
+  const meds = sortAlphabeticallyBy(inventory.filter(i => isMedicamentoCategory(i.category)), i => i.name);
+  const alevinos = sortAlphabeticallyBy(inventory.filter(i => isAlevinoCategory(i.category) || (!isAlimentoCategory(i.category) && !isMedicamentoCategory(i.category) && String(i.name || '').toLowerCase().includes('alevin'))), i => i.name);
+  const others = sortAlphabeticallyBy(inventory.filter(i => !isAlimentoCategory(i.category) && !isMedicamentoCategory(i.category) && !isAlevinoCategory(i.category) && !String(i.name || '').toLowerCase().includes('alevin')), i => i.name);
 
   if (feeds.length > 0) {
     html += `<optgroup label="🌾 Alimentos Concentrados">`;
@@ -13785,7 +13792,7 @@ function renderPayrollSection() {
           </div>
         ` : `
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            ${appData.employees.map(emp => `
+            ${sortAlphabeticallyBy(appData.employees || [], emp => emp.name).map(emp => `
               <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 flex flex-col justify-between shadow-2xs">
                 <div>
                   <div class="flex items-center justify-between">
@@ -15144,15 +15151,16 @@ function populateModalSelects(modalId) {
 
   // Populate employee dropdowns
   const empSelects = document.querySelectorAll('.employee-select');
+  const sortedEmployees = sortAlphabeticallyBy(appData.employees || [], e => e.name);
   empSelects.forEach(select => {
     select.innerHTML = `<option value="">-- Seleccionar Empleado --</option>` +
-      appData.employees.map(e => `<option value="${e.id}">${e.name} (${e.role})</option>`).join('');
+      sortedEmployees.map(e => `<option value="${e.id}">${e.name} (${e.role})</option>`).join('');
   });
 
   // Populate Feed inventory dropdown
   const feedSelect = document.getElementById('feed-brand-select');
   if (feedSelect) {
-    const feeds = (appData.inventory || []).filter(i => isAlimentoCategory(i.category));
+    const feeds = sortAlphabeticallyBy((appData.inventory || []).filter(i => isAlimentoCategory(i.category)), i => i.name);
     feedSelect.innerHTML = feeds.map(f => 
       `<option value="${f.name}">${f.name} - Stock: ${formatNumber(f.currentStockKg || 0, 0)} kg (~${Math.floor((f.currentStockKg || 0) / 40)} bultos)</option>`
     ).join('');
@@ -15164,7 +15172,7 @@ function populateModalSelects(modalId) {
   // Populate Medication inventory dropdown
   const medSelect = document.getElementById('med-product-select');
   if (medSelect) {
-    const meds = (appData.inventory || []).filter(i => isMedicamentoCategory(i.category));
+    const meds = sortAlphabeticallyBy((appData.inventory || []).filter(i => isMedicamentoCategory(i.category)), i => i.name);
     medSelect.innerHTML = meds.map(m => 
       `<option value="${m.name}">${m.name} - Stock: ${formatNumber(m.currentStock || 0, 1)} ${m.unit || 'kg'}</option>`
     ).join('');
@@ -15176,7 +15184,7 @@ function populateModalSelects(modalId) {
   // Populate Direct Entry inventory dropdown
   const entrySelect = document.getElementById('inv-entry-item-id');
   if (entrySelect) {
-    entrySelect.innerHTML = (appData.inventory || []).map(i => {
+    entrySelect.innerHTML = sortAlphabeticallyBy(appData.inventory || [], i => i.name).map(i => {
       const isFeed = isAlimentoCategory(i.category);
       const isMed = isMedicamentoCategory(i.category);
       const typeLabel = isFeed ? 'Alimento' : isMed ? 'Sanidad' : 'Insumo';
@@ -15192,9 +15200,10 @@ function populateModalSelects(modalId) {
   const speciesSelects = document.querySelectorAll('.species-select, #stocking-species, #edit-batch-species');
   speciesSelects.forEach(select => {
     const currentVal = select.value;
-    const speciesList = (appData.speciesCatalog && appData.speciesCatalog.length > 0)
+    const rawSpecies = (appData.speciesCatalog && appData.speciesCatalog.length > 0)
       ? appData.speciesCatalog
       : ((typeof DEFAULT_DATA !== 'undefined' && DEFAULT_DATA.speciesCatalog) ? DEFAULT_DATA.speciesCatalog : []);
+    const speciesList = sortAlphabeticallyBy(rawSpecies, s => s.name);
     
     let html = speciesList.map(s => {
       const val = s.scientificName ? `${s.name} (${s.scientificName})` : s.name;
@@ -15216,9 +15225,10 @@ function populateModalSelects(modalId) {
   const aspSelects = document.querySelectorAll('.aspiration-select, #edit-unit-aeration');
   aspSelects.forEach(select => {
     const currentVal = select.value;
-    const aspList = (appData.aspirationSystemsCatalog && appData.aspirationSystemsCatalog.length > 0)
+    const rawAsp = (appData.aspirationSystemsCatalog && appData.aspirationSystemsCatalog.length > 0)
       ? appData.aspirationSystemsCatalog
       : ((typeof DEFAULT_DATA !== 'undefined' && DEFAULT_DATA.aspirationSystemsCatalog) ? DEFAULT_DATA.aspirationSystemsCatalog : []);
+    const aspList = sortAlphabeticallyBy(rawAsp, a => a.name);
     
     let html = `<option value="">-- Seleccionar Sistema de Aireación --</option>` +
       aspList.map(a => {
@@ -15238,7 +15248,7 @@ function populateModalSelects(modalId) {
   const eqSelect = document.getElementById('mnt-equipment-id');
   if (eqSelect) {
     const currentEq = eqSelect.value;
-    const eqList = appData.equipment || [];
+    const eqList = sortAlphabeticallyBy(appData.equipment || [], e => e.name);
     eqSelect.innerHTML = `<option value="">-- Seleccionar Equipo o Activo --</option>` +
       eqList.map(e => `<option value="${e.id}">[${e.id}] ${e.name} (${e.brand || ''} ${e.model || ''}) - Ubicación: ${e.unitId || 'General'}</option>`).join('');
     if (currentEq) eqSelect.value = currentEq;
@@ -15257,9 +15267,10 @@ function populateModalSelects(modalId) {
 // ----------------------------------------------------
 function populateSupplierDropdowns() {
   const supplierSelects = document.querySelectorAll('.supplier-select, #pur-supplier, #inv-item-supplier, #edit-inv-item-supplier, #eq-supplier');
-  const suppliers = (appData.suppliers && appData.suppliers.length > 0)
+  const rawSuppliers = (appData.suppliers && appData.suppliers.length > 0)
     ? appData.suppliers
     : ((typeof DEFAULT_DATA !== 'undefined' && DEFAULT_DATA.suppliers) ? DEFAULT_DATA.suppliers : []);
+  const suppliers = sortAlphabeticallyBy(rawSuppliers, s => s.name);
 
   supplierSelects.forEach(select => {
     if (!select || select.tagName !== 'SELECT') return;
@@ -15380,9 +15391,10 @@ function getSelectedSupplierValue(selectId, customInputId, fallbackVal = '') {
 // ----------------------------------------------------
 function populateInventoryDropdowns() {
   const inventorySelects = document.querySelectorAll('.inventory-select, #pur-description');
-  const inventory = (appData.inventory && appData.inventory.length > 0)
+  const rawInventory = (appData.inventory && appData.inventory.length > 0)
     ? appData.inventory
     : ((typeof DEFAULT_DATA !== 'undefined' && DEFAULT_DATA.inventory) ? DEFAULT_DATA.inventory : []);
+  const inventory = sortAlphabeticallyBy(rawInventory, i => i.name);
 
   inventorySelects.forEach(select => {
     if (!select || select.tagName !== 'SELECT') return;
@@ -16588,15 +16600,15 @@ function renderCosechas() {
     ? (harvests.reduce((acc, h) => acc + (parseFloat(h.survivalRatePct) || 100), 0) / harvests.length).toFixed(1)
     : '100.0';
 
-  // Filter harvests
+  // Filter harvests (siempre última fecha arriba)
   const term = (harvestSearchTerm || '').toLowerCase().trim();
-  const filtered = harvests.filter(h => {
+  const filtered = sortByLatestDate(harvests.filter(h => {
     return (h.unitName || '').toLowerCase().includes(term) ||
            (h.unitId || '').toLowerCase().includes(term) ||
            (h.batchId || '').toLowerCase().includes(term) ||
            (h.species || '').toLowerCase().includes(term) ||
            (h.buyer || '').toLowerCase().includes(term);
-  }).sort((a, b) => new Date(b.date) - new Date(a.date));
+  }), 'date');
 
   let html = `
     <div class="space-y-6">
@@ -18747,7 +18759,7 @@ function renderVentasSubTabContent(sales, harvests) {
 // ----------------------------------------------------
 function renderTablaRegistroVentas(sales) {
   const term = (ventasSearchTerm || '').toLowerCase().trim();
-  let filtered = sales.filter(s => {
+  let filtered = sortByLatestDate(sales.filter(s => {
     const matchTerm = (s.clientName || '').toLowerCase().includes(term) ||
                       (s.product || '').toLowerCase().includes(term) ||
                       (s.invoiceNumber || '').toLowerCase().includes(term) ||
@@ -18759,7 +18771,7 @@ function renderTablaRegistroVentas(sales) {
     if (ventasStatusFilter === 'pendiente') return fin.pendingBalance > 0;
     if (ventasStatusFilter === 'cortesia') return fin.status === 'cortesia';
     return true;
-  });
+  }), 'date');
 
   if (filtered.length === 0) {
     return `
@@ -20552,6 +20564,37 @@ let catalogoSearchTerm = '';
 let catalogoCategoryFilter = 'todas';
 let catalogoCategoryModuleFilter = 'todos'; // 'todos', 'gastos', 'insumos', 'alimento', 'medicamento', 'equipos', 'general'
 
+function normalizeSortableDate(dateStr) {
+  const s = String(dateStr || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dm = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (dm) return `${dm[3]}-${dm[2]}-${dm[1]}`;
+  return s;
+}
+
+function sortAlphabeticallyBy(list, getter = (x) => (x && x.name) || '') {
+  return (Array.isArray(list) ? list : []).slice().sort((a, b) =>
+    String(getter(a) || '').trim().localeCompare(String(getter(b) || '').trim(), 'es', { sensitivity: 'base', numeric: true })
+  );
+}
+
+function sortByLatestDate(list, dateField = 'date') {
+  const arr = Array.isArray(list) ? list : [];
+  return arr
+    .map((item, idx) => ({ item, idx }))
+    .sort((a, b) => {
+      const da = normalizeSortableDate(a.item && a.item[dateField]);
+      const db = normalizeSortableDate(b.item && b.item[dateField]);
+      if (da !== db) return db.localeCompare(da);
+      const ta = String((a.item && (a.item.updatedAt || a.item.createdAt || a.item.recordedAt || a.item.timestamp || a.item.time)) || '');
+      const tb = String((b.item && (b.item.updatedAt || b.item.createdAt || b.item.recordedAt || b.item.timestamp || b.item.time)) || '');
+      if (ta !== tb) return tb.localeCompare(ta);
+      return b.idx - a.idx;
+    })
+    .map(entry => entry.item);
+}
+
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -20919,7 +20962,7 @@ function renderCatalogoContentOnly() {
 // 11.1. SUB-VISTA: CATÁLOGO DE INSUMOS
 // ----------------------------------------------------
 function renderCatalogoInsumos(container) {
-  let list = appData.inventory || [];
+  let list = sortAlphabeticallyBy(appData.inventory || [], item => item.name);
 
   if (catalogoCategoryFilter !== 'todas') {
     const fLower = catalogoCategoryFilter.toLowerCase().trim();
@@ -21075,7 +21118,7 @@ function renderCatalogoInsumos(container) {
 // 11.2. SUB-VISTA: DIRECTORIO DE PROVEEDORES
 // ----------------------------------------------------
 function renderCatalogoProveedores(container) {
-  let list = appData.suppliers || [];
+  let list = sortAlphabeticallyBy(appData.suppliers || [], s => s.name);
 
   if (catalogoSearchTerm) {
     list = list.filter(s => {
@@ -21201,7 +21244,7 @@ function renderCatalogoProveedores(container) {
 // ----------------------------------------------------
 function renderCatalogoClientes(container) {
   if (typeof syncClientsFromExistingSales === 'function') syncClientsFromExistingSales();
-  let list = appData.clients || [];
+  let list = sortAlphabeticallyBy(appData.clients || [], c => c.name);
 
   if (catalogoSearchTerm) {
     list = list.filter(c => {
@@ -21320,7 +21363,7 @@ function renderCatalogoClientes(container) {
 // 11.4. SUB-VISTA: DIRECTORIO DE TRABAJADORES
 // ----------------------------------------------------
 function renderCatalogoTrabajadores(container) {
-  let list = appData.employees || [];
+  let list = sortAlphabeticallyBy(appData.employees || [], e => e.name);
 
   if (catalogoSearchTerm) {
     list = list.filter(e => {
@@ -21427,7 +21470,7 @@ function renderCatalogoTrabajadores(container) {
 // 11.5. SUB-VISTA: CATÁLOGO DE ESPECIES DE CULTIVO
 // ----------------------------------------------------
 function renderCatalogoEspecies(container) {
-  let list = appData.speciesCatalog || [];
+  let list = sortAlphabeticallyBy(appData.speciesCatalog || [], item => item.name);
 
   if (catalogoSearchTerm) {
     const q = catalogoSearchTerm;
@@ -21531,7 +21574,7 @@ function renderCatalogoEspecies(container) {
 // 11.6. SUB-VISTA: CATÁLOGO DE SISTEMAS DE ASPIRACIÓN / AIREACIÓN
 // ----------------------------------------------------
 function renderCatalogoAspiracion(container) {
-  let list = appData.aspirationSystemsCatalog || [];
+  let list = sortAlphabeticallyBy(appData.aspirationSystemsCatalog || [], item => item.name);
 
   if (catalogoSearchTerm) {
     const q = catalogoSearchTerm;
@@ -21642,8 +21685,8 @@ function renderCatalogoAspiracion(container) {
 // 11.6. SUB-VISTA: CATÁLOGO DE CATEGORÍAS & MARCAS
 // ----------------------------------------------------
 function renderCatalogoCategorias(container) {
-  let categories = appData.categoriesCatalog || [];
-  let brands = appData.brandsCatalog || [];
+  let categories = sortAlphabeticallyBy(appData.categoriesCatalog || [], c => c.name);
+  let brands = sortAlphabeticallyBy(appData.brandsCatalog || [], b => b.name);
 
   if (catalogoSearchTerm) {
     const q = catalogoSearchTerm.toLowerCase();
@@ -23318,7 +23361,7 @@ function renderMantenimientoContentOnly() {
 // 12.1. SUB-VISTA: PARQUE DE EQUIPOS & GARANTÍAS
 // ----------------------------------------------------
 function renderMantenimientoEquipos(container) {
-  let list = appData.equipment || [];
+  let list = sortAlphabeticallyBy(appData.equipment || [], e => e.name);
 
   if (mntCategoryFilter !== 'todas') {
     list = list.filter(e => (e.category || '').toLowerCase().includes(mntCategoryFilter.toLowerCase()));
@@ -23511,8 +23554,8 @@ function renderMantenimientoBitacora(container) {
     });
   }
 
-  // Sort descending by date
-  list = [...list].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+  // Sort descending by date (última fecha arriba)
+  list = sortByLatestDate(list, 'date');
 
   if (list.length === 0) {
     container.innerHTML = `
@@ -24266,6 +24309,9 @@ if (typeof window !== 'undefined') {
   // Login & Auth Helpers
   window.togglePasswordVisibility = togglePasswordVisibility;
   window.forgotPasswordAlert = forgotPasswordAlert;
+  window.sortAlphabeticallyBy = sortAlphabeticallyBy;
+  window.sortByLatestDate = sortByLatestDate;
+  window.normalizeSortableDate = normalizeSortableDate;
 }
 
 
