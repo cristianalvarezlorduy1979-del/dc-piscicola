@@ -21155,86 +21155,77 @@ function renderCatalogoProveedores(container) {
   const farmName = (appData.farmInfo && appData.farmInfo.name) ? appData.farmInfo.name : 'Piscícola';
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      ${list.map(s => {
-        const cleanPhone = (s.whatsapp || s.phone || '').replace(/\D/g, '');
-        const waLink = cleanPhone ? `https://wa.me/57${cleanPhone}?text=Hola%20${encodeURIComponent(s.name)},%20le%20escribimos%20desde%20la%20pisc%C3%ADcola%20${encodeURIComponent(farmName)}%20para%20solicitar%20cotizaci%C3%B3n/pedido.` : '#';
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead>
+          <tr class="text-slate-400 font-bold border-b border-slate-100 uppercase text-[10px]">
+            <th class="pb-3 pl-2">Proveedor / NIT</th>
+            <th class="pb-3">Categoría</th>
+            <th class="pb-3">Contacto</th>
+            <th class="pb-3">Teléfono / Correo</th>
+            <th class="pb-3">Ciudad</th>
+            <th class="pb-3">Pago</th>
+            <th class="pb-3 text-right pr-2">Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${list.map(s => {
+            const cleanPhone = (s.whatsapp || s.phone || '').replace(/\D/g, '');
+            const hasRealPhone = cleanPhone && cleanPhone.length >= 6;
+            const waLink = hasRealPhone ? `https://wa.me/57${cleanPhone}?text=Hola%20${encodeURIComponent(s.name)},%20le%20escribimos%20desde%20la%20pisc%C3%ADcola%20${encodeURIComponent(farmName)}%20para%20solicitar%20cotizaci%C3%B3n/pedido.` : '#';
 
-        return `
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm hover:shadow-md transition flex flex-col justify-between group">
-            <div>
-              <!-- Cabecera de la tarjeta -->
-              <div class="flex items-start justify-between gap-2 mb-3">
-                <div>
-                  <span class="inline-block px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-purple-50 text-purple-800 border border-purple-200/60 mb-1">
+            return `
+              <tr class="hover:bg-slate-50 transition group">
+                <td class="py-3 pl-2">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-truck-field text-xs"></i>
+                    </div>
+                    <div>
+                      <div class="font-extrabold text-slate-900 leading-tight">${escapeHtml(s.name)}</div>
+                      <div class="text-[10px] text-slate-400 font-semibold">NIT / ID: ${escapeHtml(s.nit || 'No registrado')}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-3 whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-purple-50 text-purple-800 border border-purple-200/60">
                     ${escapeHtml(s.category || 'Insumos Varios')}
                   </span>
-                  <h3 class="font-black text-base text-slate-900 leading-tight">${escapeHtml(s.name)}</h3>
-                  <div class="text-[11px] text-slate-400 font-semibold mt-0.5">NIT / ID: ${escapeHtml(s.nit || 'No registrado')}</div>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-                  <i class="fa-solid fa-truck-field text-base"></i>
-                </div>
-              </div>
-
-              <!-- Datos de contacto -->
-              <div class="space-y-2 py-3 border-y border-slate-100 text-xs">
-                <div class="flex items-center gap-2 text-slate-700">
-                  <i class="fa-solid fa-user-tie text-purple-600 w-4"></i>
-                  <span class="font-bold">${escapeHtml(s.contact || 'Asesor Comercial')}</span>
-                </div>
-                <div class="flex items-center gap-2 text-slate-700">
-                  <i class="fa-solid fa-phone text-slate-400 w-4"></i>
-                  <a href="tel:${escapeHtml(s.phone)}" class="hover:text-purple-700 font-bold">${escapeHtml(s.phone)}</a>
-                </div>
-                ${s.email ? `
-                  <div class="flex items-center gap-2 text-slate-600">
-                    <i class="fa-solid fa-envelope text-slate-400 w-4"></i>
-                    <a href="mailto:${escapeHtml(s.email)}" class="hover:text-purple-700 truncate">${escapeHtml(s.email)}</a>
+                </td>
+                <td class="py-3 font-semibold text-slate-700">${escapeHtml(s.contact || 'Asesor Comercial')}</td>
+                <td class="py-3">
+                  <div class="font-bold text-slate-800">${escapeHtml(s.phone || '-')}</div>
+                  ${s.email ? `<div class="text-[10px] text-slate-400 truncate max-w-[180px]">${escapeHtml(s.email)}</div>` : ''}
+                </td>
+                <td class="py-3 text-slate-600">${escapeHtml(s.city || 'Colombia')}</td>
+                <td class="py-3 whitespace-nowrap">
+                  <span class="font-bold text-purple-800">${escapeHtml(s.paymentTerms || 'Contado')}</span>
+                </td>
+                <td class="py-3 text-right pr-2 whitespace-nowrap">
+                  <div class="inline-flex items-center justify-end gap-1">
+                    ${hasRealPhone ? `
+                      <a href="${waLink}" target="_blank" title="WhatsApp" class="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg transition">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                      </a>
+                      <a href="tel:${escapeHtml(s.phone)}" title="Llamar" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+                        <i class="fa-solid fa-phone text-xs"></i>
+                      </a>
+                    ` : ''}
+                    ${isMasterUser() ? `
+                      <button onclick="openEditSupplierModal('${s.id}')" title="Editar Proveedor" class="p-1.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition cursor-pointer">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                      </button>
+                      <button onclick="deleteSupplier('${s.id}')" title="Eliminar Proveedor" class="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i>
+                      </button>
+                    ` : ''}
                   </div>
-                ` : ''}
-                <div class="flex items-center gap-2 text-slate-600">
-                  <i class="fa-solid fa-location-dot text-slate-400 w-4"></i>
-                  <span>${escapeHtml(s.city || 'Colombia')}</span>
-                </div>
-                <div class="flex items-center gap-2 text-slate-600">
-                  <i class="fa-solid fa-clock-rotate-left text-slate-400 w-4"></i>
-                  <span>Pago: <strong class="text-purple-800 font-bold">${escapeHtml(s.paymentTerms || 'Contado')}</strong></span>
-                </div>
-                ${s.notes ? `
-                  <div class="p-2.5 bg-slate-50 rounded-xl text-[11px] text-slate-500 italic mt-1 border border-slate-100">
-                    "${escapeHtml(s.notes)}"
-                  </div>
-                ` : ''}
-              </div>
-            </div>
-
-            <!-- Botones de Acción -->
-            <div class="pt-3 flex items-center justify-between gap-2 mt-2">
-              <div class="flex items-center gap-2">
-                ${cleanPhone ? `
-                  <a href="${waLink}" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
-                    <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
-                  </a>
-                ` : ''}
-                <a href="tel:${escapeHtml(s.phone)}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 transition">
-                  <i class="fa-solid fa-phone text-xs"></i> Llamar
-                </a>
-              </div>
-              ${isMasterUser() ? `
-                <div class="flex items-center gap-1">
-                  <button onclick="openEditSupplierModal('${s.id}')" title="Editar Proveedor" class="p-2 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition cursor-pointer">
-                    <i class="fa-solid fa-pen-to-square"></i>
-                  </button>
-                  <button onclick="deleteSupplier('${s.id}')" title="Eliminar Proveedor" class="p-2 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
-                    <i class="fa-solid fa-trash-can"></i>
-                  </button>
-                </div>
-              ` : ''}
-            </div>
-          </div>
-        `;
-      }).join('')}
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
     </div>
   `;
 }
@@ -21282,79 +21273,72 @@ function renderCatalogoClientes(container) {
   const farmName = (appData.farmInfo && appData.farmInfo.name) ? appData.farmInfo.name : 'Piscícola';
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      ${list.map(c => {
-        const cleanPhone = (c.phone || '').replace(/\D/g, '');
-        const waLink = cleanPhone ? `https://wa.me/57${cleanPhone}?text=Hola%20${encodeURIComponent(c.name)},%20le%20escribimos%20desde%20la%20pisc%C3%ADcola%20${encodeURIComponent(farmName)}%20para%20coordinar%20disponibilidad%20de%20pescado%20y%20cosechas.` : '#';
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead>
+          <tr class="text-slate-400 font-bold border-b border-slate-100 uppercase text-[10px]">
+            <th class="pb-3 pl-2">Cliente / NIT</th>
+            <th class="pb-3">Tipo</th>
+            <th class="pb-3">Contacto</th>
+            <th class="pb-3">Teléfono / Ciudad</th>
+            <th class="pb-3">Especie Preferida</th>
+            <th class="pb-3">Términos</th>
+            <th class="pb-3 text-right pr-2">Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${list.map(c => {
+            const cleanPhone = (c.phone || '').replace(/\D/g, '');
+            const hasRealPhone = cleanPhone && cleanPhone.length >= 6;
+            const waLink = hasRealPhone ? `https://wa.me/57${cleanPhone}?text=Hola%20${encodeURIComponent(c.name)},%20le%20escribimos%20desde%20la%20pisc%C3%ADcola%20${encodeURIComponent(farmName)}%20para%20coordinar%20disponibilidad%20de%20pescado%20y%20cosechas.` : '#';
 
-        return `
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm hover:shadow-md transition flex flex-col justify-between group">
-            <div>
-              <!-- Cabecera -->
-              <div class="flex items-start justify-between gap-2 mb-3">
-                <div>
-                  <span class="inline-block px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-sky-50 text-sky-800 border border-sky-200/60 mb-1">
+            return `
+              <tr class="hover:bg-slate-50 transition group">
+                <td class="py-3 pl-2">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-shop text-xs"></i>
+                    </div>
+                    <div>
+                      <div class="font-extrabold text-slate-900 leading-tight">${escapeHtml(c.name)}</div>
+                      <div class="text-[10px] text-slate-400 font-semibold">NIT / CC: ${escapeHtml(c.nit || 'No registrado')}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-3 whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-sky-50 text-sky-800 border border-sky-200/60">
                     ${escapeHtml(c.type || 'Distribuidor Mayorista')}
                   </span>
-                  <h3 class="font-black text-base text-slate-900 leading-tight">${escapeHtml(c.name)}</h3>
-                  <div class="text-[11px] text-slate-400 font-semibold mt-0.5">NIT / CC: ${escapeHtml(c.nit || 'No registrado')}</div>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
-                  <i class="fa-solid fa-shop text-base"></i>
-                </div>
-              </div>
-
-              <!-- Info de contacto y preferencias -->
-              <div class="space-y-2 py-3 border-y border-slate-100 text-xs">
-                <div class="flex items-center gap-2 text-slate-700">
-                  <i class="fa-solid fa-user text-sky-600 w-4"></i>
-                  <span class="font-bold">${escapeHtml(c.contact || 'Responsable de Compras')}</span>
-                </div>
-                <div class="flex items-center gap-2 text-slate-700">
-                  <i class="fa-solid fa-phone text-slate-400 w-4"></i>
-                  <a href="tel:${escapeHtml(c.phone)}" class="hover:text-sky-700 font-bold">${escapeHtml(c.phone)}</a>
-                </div>
-                <div class="flex items-center gap-2 text-slate-600">
-                  <i class="fa-solid fa-location-dot text-slate-400 w-4"></i>
-                  <span>${escapeHtml(c.city || 'Colombia')}</span>
-                </div>
-                <div class="flex items-center gap-2 text-slate-700">
-                  <i class="fa-solid fa-fish text-sky-500 w-4"></i>
-                  <span>Preferencia: <strong class="text-slate-900 font-bold">${escapeHtml(c.preferredSpecies || 'Tilapia Roja Entera')}</strong></span>
-                </div>
-                <div class="flex items-center gap-2 text-slate-600">
-                  <i class="fa-solid fa-handshake text-slate-400 w-4"></i>
-                  <span>Términos: <strong class="text-sky-800 font-bold">${escapeHtml(c.paymentTerms || 'Pago contra entrega')}</strong></span>
-                </div>
-                ${c.notes ? `
-                  <div class="p-2.5 bg-slate-50 rounded-xl text-[11px] text-slate-500 italic mt-1 border border-slate-100">
-                    "${escapeHtml(c.notes)}"
+                </td>
+                <td class="py-3 font-semibold text-slate-700">${escapeHtml(c.contact || 'Responsable de Compras')}</td>
+                <td class="py-3">
+                  <div class="font-bold text-slate-800">${escapeHtml(c.phone || '-')}</div>
+                  <div class="text-[10px] text-slate-400">${escapeHtml(c.city || 'Colombia')}</div>
+                </td>
+                <td class="py-3 font-semibold text-slate-700">${escapeHtml(c.preferredSpecies || 'Tilapia Roja Entera')}</td>
+                <td class="py-3 whitespace-nowrap font-bold text-sky-800">${escapeHtml(c.paymentTerms || 'Pago contra entrega')}</td>
+                <td class="py-3 text-right pr-2 whitespace-nowrap">
+                  <div class="inline-flex items-center justify-end gap-1">
+                    ${hasRealPhone ? `
+                      <a href="${waLink}" target="_blank" title="WhatsApp" class="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg transition">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                      </a>
+                      <a href="tel:${escapeHtml(c.phone)}" title="Llamar" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+                        <i class="fa-solid fa-phone text-xs"></i>
+                      </a>
+                    ` : ''}
+                    ${isMasterUser() ? `
+                      <button onclick="deleteClient('${c.id}')" title="Eliminar Cliente" class="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i>
+                      </button>
+                    ` : ''}
                   </div>
-                ` : ''}
-              </div>
-            </div>
-
-            <!-- Botones de Acción -->
-            <div class="pt-3 flex items-center justify-between gap-2 mt-2">
-              <div class="flex items-center gap-2">
-                ${cleanPhone ? `
-                  <a href="${waLink}" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
-                    <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
-                  </a>
-                ` : ''}
-                <a href="tel:${escapeHtml(c.phone)}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 transition">
-                  <i class="fa-solid fa-phone text-xs"></i> Llamar
-                </a>
-              </div>
-              ${isMasterUser() ? `
-                <button onclick="deleteClient('${c.id}')" title="Eliminar Cliente" class="p-2 text-slate-300 hover:text-rose-600 transition cursor-pointer">
-                  <i class="fa-solid fa-trash-can"></i>
-                </button>
-              ` : ''}
-            </div>
-          </div>
-        `;
-      }).join('')}
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
     </div>
   `;
 }
@@ -21396,72 +21380,69 @@ function renderCatalogoTrabajadores(container) {
   }
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      ${list.map(emp => {
-        const salary = parseFloat(emp.baseSalary || emp.salary) || 0;
-        const cleanPhone = (emp.phone || '').replace(/\D/g, '');
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead>
+          <tr class="text-slate-400 font-bold border-b border-slate-100 uppercase text-[10px]">
+            <th class="pb-3 pl-2">Trabajador / C.C.</th>
+            <th class="pb-3">Cargo</th>
+            <th class="pb-3 text-right">Salario Base</th>
+            <th class="pb-3">Teléfono</th>
+            <th class="pb-3">Ingreso</th>
+            <th class="pb-3">Pago / Banco</th>
+            <th class="pb-3 text-right pr-2">Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${list.map(emp => {
+            const salary = parseFloat(emp.baseSalary || emp.salary) || 0;
+            const cleanPhone = (emp.phone || '').replace(/\D/g, '');
+            const hasRealPhone = cleanPhone && cleanPhone.length >= 6;
 
-        return `
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm hover:shadow-md transition flex flex-col justify-between group">
-            <div>
-              <!-- Cabecera -->
-              <div class="flex items-start justify-between gap-2 mb-3">
-                <div>
-                  <span class="inline-block px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200/60 mb-1">
+            return `
+              <tr class="hover:bg-slate-50 transition group">
+                <td class="py-3 pl-2">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-id-badge text-xs"></i>
+                    </div>
+                    <div>
+                      <div class="font-extrabold text-slate-900 leading-tight">${escapeHtml(emp.name)}</div>
+                      <div class="text-[10px] text-slate-400 font-semibold">C.C. ${escapeHtml(emp.document || emp.docId || 'No registrada')}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-3 whitespace-nowrap">
+                  <span class="inline-block px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
                     ${escapeHtml(emp.role || 'Operario de Granja')}
                   </span>
-                  <h3 class="font-black text-base text-slate-900 leading-tight">${escapeHtml(emp.name)}</h3>
-                  <div class="text-[11px] text-slate-400 font-semibold mt-0.5">C.C. ${escapeHtml(emp.document || 'No registrada')}</div>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                  <i class="fa-solid fa-id-badge text-base"></i>
-                </div>
-              </div>
-
-              <!-- Detalles de nómina y contacto -->
-              <div class="space-y-2 py-3 border-y border-slate-100 text-xs">
-                <div class="flex items-center justify-between text-slate-700">
-                  <span class="text-slate-500 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-money-bill-wave text-emerald-600"></i> Salario Base:</span>
-                  <span class="font-black text-emerald-700 text-sm">${formatCurrency(salary)}</span>
-                </div>
-                <div class="flex items-center justify-between text-slate-700">
-                  <span class="text-slate-500 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-phone text-slate-400"></i> Teléfono:</span>
-                  <a href="tel:${escapeHtml(emp.phone)}" class="hover:text-emerald-700 font-bold">${escapeHtml(emp.phone || 'N/A')}</a>
-                </div>
-                <div class="flex items-center justify-between text-slate-700">
-                  <span class="text-slate-500 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-calendar-check text-slate-400"></i> Ingreso:</span>
-                  <span class="font-semibold text-slate-800">${formatDate(emp.hireDate || '2026-01-15')}</span>
-                </div>
-                <div class="pt-1">
-                  <div class="text-[11px] text-slate-400 font-bold mb-0.5 flex items-center gap-1"><i class="fa-solid fa-building-columns"></i> Pago / Banco:</div>
-                  <div class="p-2 bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 border border-slate-100">
-                    ${escapeHtml(emp.bankInfo || 'Efectivo en Granja')}
+                </td>
+                <td class="py-3 text-right font-black text-emerald-700 whitespace-nowrap">${formatCurrency(salary)}</td>
+                <td class="py-3 font-bold text-slate-700 whitespace-nowrap">${escapeHtml(emp.phone || 'N/A')}</td>
+                <td class="py-3 text-slate-600 whitespace-nowrap">${formatDate(emp.hireDate || '2026-01-15')}</td>
+                <td class="py-3 text-slate-700 font-medium">${escapeHtml(emp.bankInfo || 'Efectivo en Granja')}</td>
+                <td class="py-3 text-right pr-2 whitespace-nowrap">
+                  <div class="inline-flex items-center justify-end gap-1">
+                    ${hasRealPhone ? `
+                      <a href="https://wa.me/57${cleanPhone}" target="_blank" title="WhatsApp" class="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg transition">
+                        <i class="fa-brands fa-whatsapp text-sm"></i>
+                      </a>
+                      <a href="tel:${escapeHtml(emp.phone)}" title="Llamar" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+                        <i class="fa-solid fa-phone text-xs"></i>
+                      </a>
+                    ` : ''}
+                    ${isMasterUser() ? `
+                      <button onclick="deleteEmployee('${emp.id}')" title="Retirar Trabajador del Directorio" class="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                        <i class="fa-solid fa-trash-can"></i>
+                      </button>
+                    ` : ''}
                   </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Botones de Acción -->
-            <div class="pt-3 flex items-center justify-between gap-2 mt-2">
-              <div class="flex items-center gap-2">
-                ${cleanPhone ? `
-                  <a href="https://wa.me/57${cleanPhone}" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
-                    <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
-                  </a>
-                ` : ''}
-                <a href="tel:${escapeHtml(emp.phone)}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 transition">
-                  <i class="fa-solid fa-phone text-xs"></i> Llamar
-                </a>
-              </div>
-              ${isMasterUser() ? `
-                <button onclick="deleteEmployee('${emp.id}')" title="Retirar Trabajador del Directorio" class="p-2 text-slate-300 hover:text-rose-600 transition cursor-pointer">
-                  <i class="fa-solid fa-trash-can"></i>
-                </button>
-              ` : ''}
-            </div>
-          </div>
-        `;
-      }).join('')}
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
     </div>
   `;
 }
@@ -21504,68 +21485,58 @@ function renderCatalogoEspecies(container) {
   }
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      ${list.map(sp => {
-        return `
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm hover:shadow-md transition flex flex-col justify-between group">
-            <div>
-              <!-- Cabecera -->
-              <div class="flex items-start justify-between gap-2 mb-3">
-                <div>
-                  <div class="flex items-center gap-1.5 mb-1">
-                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-teal-100 text-teal-800 border border-teal-200">
-                      CÓDIGO: [${escapeHtml(sp.code || 'X')}]
-                    </span>
-                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700">
-                      ${escapeHtml(sp.category || 'Comercial')}
-                    </span>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead>
+          <tr class="text-slate-400 font-bold border-b border-slate-100 uppercase text-[10px]">
+            <th class="pb-3 pl-2">Especie / Nombre Científico</th>
+            <th class="pb-3">Código</th>
+            <th class="pb-3">Categoría</th>
+            <th class="pb-3">Peso Cosecha</th>
+            <th class="pb-3">Ciclo Est.</th>
+            <th class="pb-3">Observaciones</th>
+            ${isMasterUser() ? '<th class="pb-3 text-right pr-2">Acciones</th>' : ''}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${list.map(sp => `
+            <tr class="hover:bg-slate-50 transition group">
+              <td class="py-3 pl-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 border border-teal-100">
+                    <i class="fa-solid fa-fish text-xs"></i>
                   </div>
-                  <h3 class="font-black text-base text-slate-900 leading-tight">${escapeHtml(sp.name)}</h3>
-                  <div class="text-xs italic text-slate-500 font-semibold mt-0.5">${escapeHtml(sp.scientificName || 'Especie piscícola')}</div>
-                </div>
-                <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 border border-teal-100">
-                  <i class="fa-solid fa-fish text-lg"></i>
-                </div>
-              </div>
-
-              <!-- Ficha Técnica -->
-              <div class="space-y-2 py-3 border-y border-slate-100 text-xs">
-                <div class="flex items-center justify-between text-slate-700">
-                  <span class="text-slate-500 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-weight-scale text-teal-600"></i> Peso Cosecha:</span>
-                  <span class="font-black text-slate-900">${sp.harvestWeightGramsMin || 450}g - ${sp.harvestWeightGramsMax || 600}g</span>
-                </div>
-                <div class="flex items-center justify-between text-slate-700">
-                  <span class="text-slate-500 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-sky-600"></i> Ciclo de Cultivo:</span>
-                  <span class="font-bold text-sky-800">${sp.estimatedCycleDays || 180} días (~${Math.round((sp.estimatedCycleDays || 180) / 30)} meses)</span>
-                </div>
-                ${sp.notes ? `
-                  <div class="pt-1.5">
-                    <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">Observaciones Técnicas:</div>
-                    <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100 font-normal leading-relaxed">
-                      ${escapeHtml(sp.notes)}
-                    </p>
+                  <div>
+                    <div class="font-extrabold text-slate-900 leading-tight">${escapeHtml(sp.name)}</div>
+                    <div class="text-[10px] italic text-slate-500 font-semibold">${escapeHtml(sp.scientificName || 'Especie piscícola')}</div>
                   </div>
-                ` : ''}
-              </div>
-            </div>
-
-            <!-- Botones de Acción -->
-            <div class="pt-3 flex items-center justify-between gap-2 mt-2">
-              <span class="text-[11px] text-slate-400 font-medium">Uso en siembras y traslados</span>
+                </div>
+              </td>
+              <td class="py-3 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-teal-100 text-teal-800 border border-teal-200">[${escapeHtml(sp.code || 'X')}]</span>
+              </td>
+              <td class="py-3 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700">${escapeHtml(sp.category || 'Comercial')}</span>
+              </td>
+              <td class="py-3 font-black text-slate-900 whitespace-nowrap">${sp.harvestWeightGramsMin || 450}g - ${sp.harvestWeightGramsMax || 600}g</td>
+              <td class="py-3 font-bold text-sky-800 whitespace-nowrap">${sp.estimatedCycleDays || 180} días (~${Math.round((sp.estimatedCycleDays || 180) / 30)} m)</td>
+              <td class="py-3 text-slate-500 max-w-xs truncate" title="${escapeHtml(sp.notes || '')}">${escapeHtml(sp.notes || '-')}</td>
               ${isMasterUser() ? `
-                <div class="flex items-center gap-1.5">
-                  <button onclick="openEditSpeciesModal('${sp.id}')" title="Editar Especie del Catálogo" class="p-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 transition cursor-pointer">
-                    <i class="fa-solid fa-pen-to-square"></i>
-                  </button>
-                  <button onclick="deleteSpeciesCatalogItem('${sp.id}')" title="Eliminar Especie del Catálogo" class="p-2 text-slate-300 hover:text-rose-600 transition cursor-pointer">
-                    <i class="fa-solid fa-trash-can"></i>
-                  </button>
-                </div>
+                <td class="py-3 text-right pr-2 whitespace-nowrap">
+                  <div class="inline-flex items-center justify-end gap-1">
+                    <button onclick="openEditSpeciesModal('${sp.id}')" title="Editar Especie del Catálogo" class="p-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 transition cursor-pointer">
+                      <i class="fa-solid fa-pen-to-square"></i>
+                    </button>
+                    <button onclick="deleteSpeciesCatalogItem('${sp.id}')" title="Eliminar Especie del Catálogo" class="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
+                </td>
               ` : ''}
-            </div>
-          </div>
-        `;
-      }).join('')}
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
     </div>
   `;
 }
@@ -21607,76 +21578,57 @@ function renderCatalogoAspiracion(container) {
   }
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      ${list.map(asp => {
-        return `
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-sm hover:shadow-md transition flex flex-col justify-between group">
-            <div>
-              <!-- Cabecera -->
-              <div class="flex items-start justify-between gap-2 mb-3">
-                <div>
-                  <div class="flex items-center gap-1.5 mb-1">
-                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-cyan-100 text-cyan-800 border border-cyan-200">
-                      ${asp.powerHP ? `${asp.powerHP} HP` : 'GRAVEDAD'}
-                    </span>
-                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-700 truncate max-w-[170px]" title="${escapeHtml(asp.systemType || 'Aireación')}">
-                      ${escapeHtml(asp.systemType || 'Aireación')}
-                    </span>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead>
+          <tr class="text-slate-400 font-bold border-b border-slate-100 uppercase text-[10px]">
+            <th class="pb-3 pl-2">Sistema de Aireación</th>
+            <th class="pb-3">Potencia / Tipo</th>
+            <th class="pb-3">Unidad Recomendada</th>
+            <th class="pb-3">Caudal / Eficiencia</th>
+            <th class="pb-3">Mantenimiento</th>
+            <th class="pb-3">Notas</th>
+            ${isMasterUser() ? '<th class="pb-3 text-right pr-2">Acciones</th>' : ''}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${list.map(asp => `
+            <tr class="hover:bg-slate-50 transition group">
+              <td class="py-3 pl-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center shrink-0 border border-cyan-100">
+                    <i class="fa-solid fa-wind text-xs"></i>
                   </div>
-                  <h3 class="font-black text-base text-slate-900 leading-tight">${escapeHtml(asp.name)}</h3>
-                  <div class="text-[11px] text-cyan-700 font-semibold mt-0.5 flex items-center gap-1">
-                    <i class="fa-solid fa-location-dot"></i> ${escapeHtml(asp.recommendedUnitType || 'Todas las unidades')}
-                  </div>
+                  <div class="font-extrabold text-slate-900 leading-tight">${escapeHtml(asp.name)}</div>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center shrink-0 border border-cyan-100">
-                  <i class="fa-solid fa-wind text-lg"></i>
-                </div>
-              </div>
-
-              <!-- Ficha Técnica -->
-              <div class="space-y-2 py-3 border-y border-slate-100 text-xs">
-                <div class="flex items-center justify-between text-slate-700">
-                  <span class="text-slate-500 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-gauge text-cyan-600"></i> Caudal / Flujo:</span>
-                  <span class="font-bold text-slate-900">${escapeHtml(asp.airflowCfm || 'N/A')}</span>
-                </div>
-                <div class="flex items-center justify-between text-slate-700">
-                  <span class="text-slate-500 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-wrench text-amber-600"></i> Mantenimiento:</span>
-                  <span class="font-semibold text-slate-800">Cada ${asp.maintenanceIntervalDays || 90} días</span>
-                </div>
-                ${asp.transferEfficiency ? `
-                  <div class="flex items-center justify-between text-slate-700">
-                    <span class="text-slate-500 font-semibold flex items-center gap-1.5"><i class="fa-solid fa-bolt text-emerald-600"></i> Eficiencia:</span>
-                    <span class="font-semibold text-emerald-800">${escapeHtml(asp.transferEfficiency)}</span>
-                  </div>
-                ` : ''}
-                ${asp.notes ? `
-                  <div class="pt-1.5">
-                    <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">Notas Técnicas:</div>
-                    <p class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100 font-normal leading-relaxed">
-                      ${escapeHtml(asp.notes)}
-                    </p>
-                  </div>
-                ` : ''}
-              </div>
-            </div>
-
-            <!-- Botones de Acción -->
-            <div class="pt-3 flex items-center justify-between gap-2 mt-2">
-              <span class="text-[11px] text-slate-400 font-medium">Uso en ficha técnica de unidades</span>
+              </td>
+              <td class="py-3 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-black bg-cyan-100 text-cyan-800 border border-cyan-200">${asp.powerHP ? `${asp.powerHP} HP` : 'GRAVEDAD'}</span>
+                <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(asp.systemType || 'Aireación')}</div>
+              </td>
+              <td class="py-3 text-cyan-800 font-semibold">${escapeHtml(asp.recommendedUnitType || 'Todas las unidades')}</td>
+              <td class="py-3">
+                <div class="font-bold text-slate-800">${escapeHtml(asp.airflowCfm || 'N/A')}</div>
+                ${asp.transferEfficiency ? `<div class="text-[10px] text-emerald-700 font-semibold">${escapeHtml(asp.transferEfficiency)}</div>` : ''}
+              </td>
+              <td class="py-3 text-slate-700 whitespace-nowrap">Cada ${asp.maintenanceIntervalDays || 90} días</td>
+              <td class="py-3 text-slate-500 max-w-xs truncate" title="${escapeHtml(asp.notes || '')}">${escapeHtml(asp.notes || '-')}</td>
               ${isMasterUser() ? `
-                <div class="flex items-center gap-1.5">
-                  <button onclick="openEditAspirationModal('${asp.id}')" title="Editar Sistema del Catálogo" class="p-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-700 transition cursor-pointer">
-                    <i class="fa-solid fa-pen-to-square"></i>
-                  </button>
-                  <button onclick="deleteAspirationCatalogItem('${asp.id}')" title="Eliminar Sistema del Catálogo" class="p-2 text-slate-300 hover:text-rose-600 transition cursor-pointer">
-                    <i class="fa-solid fa-trash-can"></i>
-                  </button>
-                </div>
+                <td class="py-3 text-right pr-2 whitespace-nowrap">
+                  <div class="inline-flex items-center justify-end gap-1">
+                    <button onclick="openEditAspirationModal('${asp.id}')" title="Editar Sistema del Catálogo" class="p-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-700 transition cursor-pointer">
+                      <i class="fa-solid fa-pen-to-square"></i>
+                    </button>
+                    <button onclick="deleteAspirationCatalogItem('${asp.id}')" title="Eliminar Sistema del Catálogo" class="p-1.5 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                  </div>
+                </td>
               ` : ''}
-            </div>
-          </div>
-        `;
-      }).join('')}
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
     </div>
   `;
 }
@@ -21781,67 +21733,74 @@ function renderCatalogoCategorias(container) {
             No se encontraron categorías ${catalogoCategoryModuleFilter !== 'todos' ? `en el módulo "${moduleLabels[catalogoCategoryModuleFilter] || catalogoCategoryModuleFilter}"` : ''} ${catalogoSearchTerm ? `con el término "${escapeHtml(catalogoSearchTerm)}"` : ''}.
           </div>
         ` : `
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            ${categories.map(cat => {
-              const col = colorMap[cat.color] || colorMap.indigo;
-              const isGastosModule = (cat.module || '').toLowerCase() === 'gastos';
-              const catExpenses = (appData.expenses || []).filter(e => (e.category || '').toLowerCase().trim() === (cat.name || '').toLowerCase().trim());
-              const catTotalAmount = catExpenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-              const insumosCount = (appData.inventory || []).filter(i => {
-                const catName = (cat.name || '').toLowerCase();
-                const iCat = (i.category || '').toLowerCase();
-                return iCat === catName || (cat.module === 'alimento' && iCat === 'alimento') || (cat.module === 'medicamento' && iCat === 'medicamento');
-              }).length;
-              const brandsCount = (appData.brandsCatalog || []).filter(b => (b.category || '').toLowerCase() === (cat.name || '').toLowerCase()).length;
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="text-slate-400 font-bold border-b border-slate-100 uppercase text-[10px]">
+                  <th class="pb-3 pl-2">Categoría</th>
+                  <th class="pb-3">Módulo</th>
+                  <th class="pb-3">Descripción</th>
+                  <th class="pb-3 text-right">Resumen / Uso</th>
+                  ${isMasterUser() ? '<th class="pb-3 text-right pr-2">Acciones</th>' : ''}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${categories.map(cat => {
+                  const col = colorMap[cat.color] || colorMap.indigo;
+                  const isGastosModule = (cat.module || '').toLowerCase() === 'gastos';
+                  const catExpenses = (appData.expenses || []).filter(e => (e.category || '').toLowerCase().trim() === (cat.name || '').toLowerCase().trim());
+                  const catTotalAmount = catExpenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+                  const insumosCount = (appData.inventory || []).filter(i => {
+                    const catName = (cat.name || '').toLowerCase();
+                    const iCat = (i.category || '').toLowerCase();
+                    return iCat === catName || (cat.module === 'alimento' && iCat === 'alimento') || (cat.module === 'medicamento' && iCat === 'medicamento');
+                  }).length;
+                  const brandsCount = (appData.brandsCatalog || []).filter(b => (b.category || '').toLowerCase() === (cat.name || '').toLowerCase()).length;
 
-              return `
-                <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition flex flex-col justify-between">
-                  <div>
-                    <div class="flex items-start justify-between gap-2 mb-2">
-                      <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-xl ${col.bg} ${col.text} flex items-center justify-center text-sm font-bold shrink-0 shadow-2xs">
-                          <i class="fa-solid ${escapeHtml(cat.icon || 'fa-tag')}"></i>
+                  return `
+                    <tr class="hover:bg-slate-50 transition">
+                      <td class="py-2.5 pl-2">
+                        <div class="flex items-center gap-2.5">
+                          <div class="w-8 h-8 rounded-xl ${col.bg} ${col.text} flex items-center justify-center text-xs font-bold shrink-0">
+                            <i class="fa-solid ${escapeHtml(cat.icon || 'fa-tag')}"></i>
+                          </div>
+                          <span class="font-extrabold text-slate-900">${escapeHtml(cat.name)}</span>
                         </div>
-                        <div>
-                          <h4 class="font-extrabold text-xs text-slate-900 leading-tight">${escapeHtml(cat.name)}</h4>
-                          <span class="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold ${col.badge}">
-                            ${escapeHtml(moduleLabels[cat.module] || cat.module || 'General')}
-                          </span>
-                        </div>
-                      </div>
+                      </td>
+                      <td class="py-2.5 whitespace-nowrap">
+                        <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${col.badge}">
+                          ${escapeHtml(moduleLabels[cat.module] || cat.module || 'General')}
+                        </span>
+                      </td>
+                      <td class="py-2.5 text-slate-500 max-w-md truncate" title="${escapeHtml(cat.description || '')}">
+                        ${escapeHtml(cat.description || 'Sin descripción detallada.')}
+                      </td>
+                      <td class="py-2.5 text-right whitespace-nowrap">
+                        ${isGastosModule ? `
+                          <span class="font-black text-slate-900">${formatCurrency(catTotalAmount)}</span>
+                          <span class="text-[10px] text-amber-700 font-bold block">${catExpenses.length} gasto${catExpenses.length === 1 ? '' : 's'}</span>
+                        ` : `
+                          <span class="font-bold text-slate-700">${insumosCount} insumo${insumosCount === 1 ? '' : 's'}</span>
+                          <span class="text-[10px] text-slate-400 block">${brandsCount} marca${brandsCount === 1 ? '' : 's'}</span>
+                        `}
+                      </td>
                       ${isMasterUser() ? `
-                        <div class="flex items-center gap-1 shrink-0">
-                          <button onclick="openEditCategoryModal('${cat.id}')" title="Editar Categoría" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
-                            <i class="fa-solid fa-pen-to-square text-xs"></i>
-                          </button>
-                          <button onclick="deleteCategory('${cat.id}')" title="Eliminar Categoría" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
-                            <i class="fa-solid fa-trash-can text-xs"></i>
-                          </button>
-                        </div>
+                        <td class="py-2.5 text-right pr-2 whitespace-nowrap">
+                          <div class="inline-flex items-center justify-end gap-1">
+                            <button onclick="openEditCategoryModal('${cat.id}')" title="Editar Categoría" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
+                              <i class="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                            <button onclick="deleteCategory('${cat.id}')" title="Eliminar Categoría" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                              <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                          </div>
+                        </td>
                       ` : ''}
-                    </div>
-
-                    <p class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed min-h-[32px] mt-1">
-                      ${escapeHtml(cat.description || 'Sin descripción detallada.')}
-                    </p>
-                  </div>
-
-                  ${isGastosModule ? `
-                    <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] font-medium">
-                      <span class="text-amber-800 font-bold flex items-center gap-1">
-                        <i class="fa-solid fa-receipt text-amber-600"></i> ${catExpenses.length} gasto${catExpenses.length === 1 ? '' : 's'}
-                      </span>
-                      <span class="font-black text-slate-900">${formatCurrency(catTotalAmount)}</span>
-                    </div>
-                  ` : `
-                    <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                      <span>${insumosCount} insumo${insumosCount === 1 ? '' : 's'} en bodega</span>
-                      <span class="font-bold text-slate-600">${brandsCount} marca${brandsCount === 1 ? '' : 's'}</span>
-                    </div>
-                  `}
-                </div>
-              `;
-            }).join('')}
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
           </div>
         `}
       </div>
@@ -21870,44 +21829,48 @@ function renderCatalogoCategorias(container) {
             No se encontraron marcas comerciales con el término ingresado.
           </div>
         ` : `
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            ${brands.map(brand => `
-              <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition flex flex-col justify-between">
-                <div>
-                  <div class="flex items-start justify-between gap-2 mb-2">
-                    <div>
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <h4 class="font-black text-sm text-slate-900 leading-tight">${escapeHtml(brand.name)}</h4>
-                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-100 text-violet-800">
-                          ${escapeHtml(brand.category || 'Insumo')}
-                        </span>
-                      </div>
-                      ${brand.manufacturer ? `
-                        <div class="text-[11px] font-semibold text-slate-600 mt-0.5">
-                          ${escapeHtml(brand.manufacturer)} ${brand.origin ? `• <span class="text-slate-400 font-normal">${escapeHtml(brand.origin)}</span>` : ''}
-                        </div>
-                      ` : ''}
-                    </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="text-slate-400 font-bold border-b border-slate-100 uppercase text-[10px]">
+                  <th class="pb-3 pl-2">Marca Comercial</th>
+                  <th class="pb-3">Categoría</th>
+                  <th class="pb-3">Fabricante / Origen</th>
+                  <th class="pb-3">Observaciones</th>
+                  ${isMasterUser() ? '<th class="pb-3 text-right pr-2">Acciones</th>' : ''}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${brands.map(brand => `
+                  <tr class="hover:bg-slate-50 transition">
+                    <td class="py-2.5 pl-2 font-extrabold text-slate-900 whitespace-nowrap">${escapeHtml(brand.name)}</td>
+                    <td class="py-2.5 whitespace-nowrap">
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-violet-100 text-violet-800">
+                        ${escapeHtml(brand.category || 'Insumo')}
+                      </span>
+                    </td>
+                    <td class="py-2.5 text-slate-600 font-medium">
+                      ${escapeHtml(brand.manufacturer || '-')}${brand.origin ? ` • <span class="text-slate-400">${escapeHtml(brand.origin)}</span>` : ''}
+                    </td>
+                    <td class="py-2.5 text-slate-500 max-w-md truncate" title="${escapeHtml(brand.notes || '')}">
+                      ${escapeHtml(brand.notes || '-')}
+                    </td>
                     ${isMasterUser() ? `
-                      <div class="flex items-center gap-1 shrink-0">
-                        <button onclick="openEditBrandModal('${brand.id}')" title="Editar Marca" class="p-1.5 rounded-lg text-slate-400 hover:text-violet-700 hover:bg-violet-50 transition cursor-pointer">
-                          <i class="fa-solid fa-pen-to-square text-xs"></i>
-                        </button>
-                        <button onclick="deleteBrand('${brand.id}')" title="Eliminar Marca" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
-                          <i class="fa-solid fa-trash-can text-xs"></i>
-                        </button>
-                      </div>
+                      <td class="py-2.5 text-right pr-2 whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-1">
+                          <button onclick="openEditBrandModal('${brand.id}')" title="Editar Marca" class="p-1.5 rounded-lg text-slate-400 hover:text-violet-700 hover:bg-violet-50 transition cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square text-xs"></i>
+                          </button>
+                          <button onclick="deleteBrand('${brand.id}')" title="Eliminar Marca" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                          </button>
+                        </div>
+                      </td>
                     ` : ''}
-                  </div>
-
-                  ${brand.notes ? `
-                    <p class="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100 mt-2 font-normal leading-relaxed">
-                      ${escapeHtml(brand.notes)}
-                    </p>
-                  ` : ''}
-                </div>
-              </div>
-            `).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
         `}
       </div>
