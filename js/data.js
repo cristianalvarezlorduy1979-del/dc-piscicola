@@ -892,11 +892,11 @@ const DEFAULT_DATA = {
           "supplier": "PROVEEDOR GENERAL",
           "invoice": "FAC-4790",
           "category": "Alimento Concentrado",
-          "description": "MOJARRA # 25 (+1 producto más)",
-          "quantity": 280,
+          "description": "MOJARRA # 25",
+          "quantity": 200,
           "unit": "kg",
-          "unitPrice": 2643,
-          "totalAmount": 740000,
+          "unitPrice": 2850,
+          "totalAmount": 570000,
           "items": [
             {
               "itemId": "INV-ALI-5236",
@@ -906,15 +906,6 @@ const DEFAULT_DATA = {
               "unit": "kg",
               "unitPrice": 2850,
               "totalAmount": 570000
-            },
-            {
-              "itemId": "INV-ALI-8276",
-              "description": "PREPICO 100 DORADO",
-              "category": "Alimento Concentrado",
-              "quantity": 80,
-              "unit": "kg",
-              "unitPrice": 2125,
-              "totalAmount": 170000
             }
           ],
           "inventorySynced": true,
@@ -927,11 +918,11 @@ const DEFAULT_DATA = {
           "supplier": "AGROPECUARIA EL CAMPO",
           "invoice": "12338",
           "category": "Alimento Concentrado",
-          "description": "AQUATILAPIA 45H (+2 productos más)",
-          "quantity": 400,
+          "description": "AQUATILAPIA 45H (+1 producto más)",
+          "quantity": 280,
           "unit": "kg",
-          "unitPrice": 2675,
-          "totalAmount": 1070000,
+          "unitPrice": 2996,
+          "totalAmount": 839000,
           "items": [
             {
               "itemId": "INV-ALI-0353",
@@ -950,15 +941,6 @@ const DEFAULT_DATA = {
               "unit": "kg",
               "unitPrice": 2575,
               "totalAmount": 515000
-            },
-            {
-              "itemId": "INV-ALI-8276",
-              "description": "PREPICO 100 DORADO",
-              "category": "Alimento Concentrado",
-              "quantity": 120,
-              "unit": "kg",
-              "unitPrice": 1925,
-              "totalAmount": 231000
             }
           ],
           "inventorySynced": true,
@@ -970,11 +952,11 @@ const DEFAULT_DATA = {
           "supplier": "PROVEEDOR GENERAL",
           "invoice": "FAC-5159",
           "category": "Insumos Varios",
-          "description": "SAL MARINA (+1 producto más)",
-          "quantity": 140,
+          "description": "SAL MARINA",
+          "quantity": 100,
           "unit": "kg",
-          "unitPrice": 979,
-          "totalAmount": 137000,
+          "unitPrice": 520,
+          "totalAmount": 52000,
           "items": [
             {
               "itemId": "INV-INS-0964",
@@ -984,15 +966,6 @@ const DEFAULT_DATA = {
               "unit": "kg",
               "unitPrice": 520,
               "totalAmount": 52000
-            },
-            {
-              "itemId": "INV-ALI-8276",
-              "description": "PREPICO 100 DORADO",
-              "category": "Alimento Concentrado",
-              "quantity": 40,
-              "unit": "kg",
-              "unitPrice": 2125,
-              "totalAmount": 85000
             }
           ],
           "inventorySynced": true,
@@ -1004,21 +977,12 @@ const DEFAULT_DATA = {
           "supplier": "AGROMATERIALES PORCIPOLLOS",
           "invoice": "FAC-9259",
           "category": "Alimento Concentrado",
-          "description": "PREPICO 100 DORADO (+1 producto más)",
-          "quantity": 160,
+          "description": "AQUATILAPIA 25E",
+          "quantity": 120,
           "unit": "kg",
-          "unitPrice": 2469,
-          "totalAmount": 395000,
+          "unitPrice": 2625,
+          "totalAmount": 315000,
           "items": [
-            {
-              "itemId": "INV-ALI-8276",
-              "description": "PREPICO 100 DORADO",
-              "category": "Alimento Concentrado",
-              "quantity": 40,
-              "unit": "kg",
-              "unitPrice": 2000,
-              "totalAmount": 80000
-            },
             {
               "itemId": "INV-ALI-5115",
               "description": "AQUATILAPIA 25E",
@@ -1089,21 +1053,12 @@ const DEFAULT_DATA = {
           "supplier": "AGROCAM",
           "invoice": "8797",
           "category": "Alimento Concentrado",
-          "description": "PREPICO 100 DORADO (+1 producto más)",
-          "quantity": 80,
+          "description": "MOJARRA # 45",
+          "quantity": 40,
           "unit": "kg",
-          "unitPrice": 3138,
-          "totalAmount": 251000,
+          "unitPrice": 4200,
+          "totalAmount": 168000,
           "items": [
-            {
-              "itemId": "INV-ALI-8276",
-              "description": "PREPICO 100 DORADO",
-              "category": "Alimento Concentrado",
-              "quantity": 40,
-              "unit": "kg",
-              "unitPrice": 2075,
-              "totalAmount": 83000
-            },
             {
               "itemId": "INV-ALI-8925",
               "description": "MOJARRA # 45",
@@ -1149,11 +1104,11 @@ const DEFAULT_DATA = {
           "supplier": "AGROPECUARIA EL CAMPO",
           "invoice": "13798",
           "category": "Alimento Concentrado",
-          "description": "AQUATILAPIA 38E (+1 producto más)",
-          "quantity": 280,
+          "description": "AQUATILAPIA 38E",
+          "quantity": 160,
           "unit": "kg",
-          "unitPrice": 2804,
-          "totalAmount": 785000,
+          "unitPrice": 3500,
+          "totalAmount": 560000,
           "items": [
             {
               "itemId": "INV-ALI-9083",
@@ -1163,15 +1118,6 @@ const DEFAULT_DATA = {
               "unit": "kg",
               "unitPrice": 3500,
               "totalAmount": 560000
-            },
-            {
-              "itemId": "INV-ALI-8276",
-              "description": "PREPICO 100 DORADO",
-              "category": "Alimento Concentrado",
-              "quantity": 120,
-              "unit": "kg",
-              "unitPrice": 1875,
-              "totalAmount": 225000
             }
           ],
           "inventorySynced": true,
@@ -1530,11 +1476,11 @@ const DEFAULT_DATA = {
           "supplier": "AGROFUTURO EL PASO",
           "invoice": "14808",
           "category": "Alimento Concentrado",
-          "description": "AQUATILAPIA 38E (+2 productos más)",
-          "quantity": 200,
+          "description": "AQUATILAPIA 38E (+1 producto más)",
+          "quantity": 80,
           "unit": "kg",
-          "unitPrice": 2340,
-          "totalAmount": 468000,
+          "unitPrice": 3038,
+          "totalAmount": 243000,
           "items": [
             {
               "itemId": "INV-ALI-9083",
@@ -1553,15 +1499,6 @@ const DEFAULT_DATA = {
               "unit": "kg",
               "unitPrice": 2575,
               "totalAmount": 103000
-            },
-            {
-              "itemId": "INV-ALI-8276",
-              "description": "PREPICO 100 DORADO",
-              "category": "Alimento Concentrado",
-              "quantity": 120,
-              "unit": "kg",
-              "unitPrice": 1875,
-              "totalAmount": 225000
             }
           ],
           "inventorySynced": true,
@@ -1865,31 +1802,6 @@ const DEFAULT_DATA = {
           "location": "Bodega Principal",
           "status": "activo",
           "lastPurchaseDate": "2026-09-14",
-          "notes": ""
-        },
-        {
-          "id": "INV-ALI-8276",
-          "category": "Alimento Concentrado",
-          "name": "PREPICO 100 DORADO",
-          "brand": "Genérico",
-          "hatchery": "",
-          "lineage": "",
-          "type": "Engorde",
-          "proteinPct": 0,
-          "activeIngredient": "",
-          "withdrawalDays": 0,
-          "presentation": "BULTO 40 KLS",
-          "unit": "kg",
-          "currentStock": 600,
-          "currentStockKg": 600,
-          "minStock": 40,
-          "minStockKg": 40,
-          "costPerUnit": 1875,
-          "costPerKg": 1875,
-          "supplier": "AGROPECUARIA EL CAMPO",
-          "location": "Bodega Principal",
-          "status": "activo",
-          "lastPurchaseDate": "2026-11-07",
           "notes": ""
         },
         {
@@ -2452,22 +2364,6 @@ const DEFAULT_DATA = {
           "notes": "Recepción de compra a ANDRES CUBILLOS HERRERA: 10000 unidades (MOJARRA ROJA)"
         },
         {
-          "id": "MOV-INI-INV-ALI-8276-202",
-          "date": "2026-10-18",
-          "type": "entrada",
-          "category": "Alimento Concentrado",
-          "itemId": "INV-ALI-8276",
-          "itemName": "PREPICO 100 DORADO",
-          "quantity": 0,
-          "unit": "kg",
-          "unitCost": 2125,
-          "totalCost": 0,
-          "reference": "Inventario Inicial / Saldo de Apertura",
-          "destination": "Bodega Principal",
-          "balanceAfter": 320,
-          "notes": "Saldo inicial registrado en catálogo de bodega: 0 kg"
-        },
-        {
           "id": "MOV-INI-INV-ALI-0353-149",
           "date": "2026-10-18",
           "type": "entrada",
@@ -2532,23 +2428,6 @@ const DEFAULT_DATA = {
           "notes": "Compra a PROVEEDOR GENERAL: 200 kg (MOJARRA # 25)"
         },
         {
-          "id": "MOV-259485-164",
-          "date": "2026-09-19",
-          "type": "entrada",
-          "category": "Alimento Concentrado",
-          "purchaseId": "PUR-234790",
-          "itemId": "INV-ALI-8276",
-          "itemName": "PREPICO 100 DORADO",
-          "quantity": 80,
-          "unit": "kg",
-          "unitCost": 2125,
-          "totalCost": 170000,
-          "reference": "Factura FAC-4790",
-          "destination": "Bodega Principal",
-          "balanceAfter": 80,
-          "notes": "Recepción de compra a PROVEEDOR GENERAL: 80 kg (PREPICO 100 DORADO)"
-        },
-        {
           "id": "MOV-323282-664",
           "date": "2026-09-21",
           "type": "entrada",
@@ -2581,22 +2460,6 @@ const DEFAULT_DATA = {
           "notes": "Compra a AGROPECUARIA EL CAMPO: 200 kg (AQUATILAPIA 25E)"
         },
         {
-          "id": "MOV-323282-717",
-          "date": "2026-09-21",
-          "type": "entrada",
-          "category": "Alimento Concentrado",
-          "itemId": "INV-ALI-8276",
-          "itemName": "PREPICO 100 DORADO",
-          "quantity": 120,
-          "unit": "kg",
-          "unitCost": 1925,
-          "totalCost": 231000,
-          "reference": "Factura 12338",
-          "destination": "Bodega Principal",
-          "balanceAfter": 200,
-          "notes": "Compra a AGROPECUARIA EL CAMPO: 120 kg (PREPICO 100 DORADO)"
-        },
-        {
           "id": "MOV-365159-930",
           "date": "2026-09-22",
           "type": "entrada",
@@ -2611,38 +2474,6 @@ const DEFAULT_DATA = {
           "destination": "Bodega Principal",
           "balanceAfter": 100,
           "notes": "Compra a PROVEEDOR GENERAL: 100 kg (SAL MARINA)"
-        },
-        {
-          "id": "MOV-365159-880",
-          "date": "2026-09-22",
-          "type": "entrada",
-          "category": "Alimento Concentrado",
-          "itemId": "INV-ALI-8276",
-          "itemName": "PREPICO 100 DORADO",
-          "quantity": 40,
-          "unit": "kg",
-          "unitCost": 2125,
-          "totalCost": 85000,
-          "reference": "Factura FAC-5159",
-          "destination": "Bodega Principal",
-          "balanceAfter": 240,
-          "notes": "Compra a PROVEEDOR GENERAL: 40 kg (PREPICO 100 DORADO)"
-        },
-        {
-          "id": "MOV-139260-429",
-          "date": "2026-10-06",
-          "type": "entrada",
-          "category": "Alimento Concentrado",
-          "itemId": "INV-ALI-8276",
-          "itemName": "PREPICO 100 DORADO",
-          "quantity": 40,
-          "unit": "kg",
-          "unitCost": 2000,
-          "totalCost": 80000,
-          "reference": "Factura FAC-9259",
-          "destination": "Bodega Principal",
-          "balanceAfter": 280,
-          "notes": "Compra a AGROMATERIALES PORCIPOLLOS: 40 kg (PREPICO 100 DORADO)"
         },
         {
           "id": "MOV-139260-563",
@@ -2693,22 +2524,6 @@ const DEFAULT_DATA = {
           "notes": "Compra a AGROCAM: 80 kg (AQUATILAPIA 25E)"
         },
         {
-          "id": "MOV-582544-513",
-          "date": "2026-10-16",
-          "type": "entrada",
-          "category": "Alimento Concentrado",
-          "itemId": "INV-ALI-8276",
-          "itemName": "PREPICO 100 DORADO",
-          "quantity": 40,
-          "unit": "kg",
-          "unitCost": 2075,
-          "totalCost": 83000,
-          "reference": "Factura 8797",
-          "destination": "Bodega Principal",
-          "balanceAfter": 320,
-          "notes": "Compra a AGROCAM: 40 kg (PREPICO 100 DORADO)"
-        },
-        {
           "id": "MOV-631116-984",
           "date": "2026-10-16",
           "type": "entrada",
@@ -2756,22 +2571,6 @@ const DEFAULT_DATA = {
           "destination": "Bodega Principal",
           "balanceAfter": 160,
           "notes": "Compra a AGROPECUARIA EL CAMPO: 160 kg (AQUATILAPIA 38E)"
-        },
-        {
-          "id": "MOV-874261-522",
-          "date": "2026-10-20",
-          "type": "entrada",
-          "category": "Alimento Concentrado",
-          "itemId": "INV-ALI-8276",
-          "itemName": "PREPICO 100 DORADO",
-          "quantity": 120,
-          "unit": "kg",
-          "unitCost": 1875,
-          "totalCost": 225000,
-          "reference": "Factura 13798",
-          "destination": "Bodega Principal",
-          "balanceAfter": 440,
-          "notes": "Compra a AGROPECUARIA EL CAMPO: 120 kg (PREPICO 100 DORADO)"
         },
         {
           "id": "MOV-244672-362",
@@ -3093,22 +2892,6 @@ const DEFAULT_DATA = {
           "destination": "Bodega Principal",
           "balanceAfter": 520,
           "notes": "Compra a AGROFUTURO EL PASO: 40 kg (AQUATILAPIA 25E)"
-        },
-        {
-          "id": "MOV-028601-521",
-          "date": "2026-11-07",
-          "type": "entrada",
-          "category": "Alimento Concentrado",
-          "itemId": "INV-ALI-8276",
-          "itemName": "PREPICO 100 DORADO",
-          "quantity": 120,
-          "unit": "kg",
-          "unitCost": 1875,
-          "totalCost": 225000,
-          "reference": "Factura 14808",
-          "destination": "Bodega Principal",
-          "balanceAfter": 600,
-          "notes": "Compra a AGROFUTURO EL PASO: 120 kg (PREPICO 100 DORADO)"
         },
         {
           "id": "MOV-101351-127",
@@ -4873,6 +4656,21 @@ class PiscicolaStorage {
         });
       };
 
+      // Migración automática de depuración: eliminar compras, Kárdex e insumo de Prepico 100 (INV-ALI-8276)
+      const purgedPrepico = this.purgePrepico100(data);
+      if (purgedPrepico && typeof localStorage !== 'undefined') {
+        try {
+          const activeId = data.activeCompanyId || 'EMP-004';
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          if (data.companyStores && data.companyStores[activeId]) {
+            const activeStoreStr = JSON.stringify(data.companyStores[activeId]);
+            localStorage.setItem(this.getCompanyStorageKey(activeId), activeStoreStr);
+            localStorage.setItem(this.getBackupStorageKey(activeId, 'LATEST'), activeStoreStr);
+          }
+          this._purgedPrepicoLocally = true;
+        } catch (ePurge) {}
+      }
+
       if (data.inventory) {
         if (!data.inventoryMovements) data.inventoryMovements = [];
         ensureKardexCoverage(data.inventory, data.inventoryMovements);
@@ -4985,6 +4783,86 @@ class PiscicolaStorage {
       console.error("Error guardando datos en almacenamiento:", e);
       return false;
     }
+  }
+
+  static purgePrepico100(data) {
+    if (!data || typeof data !== 'object') return false;
+    const isPrepico = (itemId, text) =>
+      String(itemId || '').trim().toUpperCase() === 'INV-ALI-8276' ||
+      /prepico\s*100/i.test(String(text || ''));
+
+    let changed = false;
+
+    const cleanScope = (scope) => {
+      if (!scope || typeof scope !== 'object') return;
+
+      // 1. Eliminar del catálogo de inventario
+      if (Array.isArray(scope.inventory)) {
+        const before = scope.inventory.length;
+        scope.inventory = scope.inventory.filter(i => !isPrepico(i && i.id, i && i.name));
+        if (scope.inventory.length !== before) changed = true;
+      }
+
+      // 2. Eliminar movimientos asociados en Kárdex
+      if (Array.isArray(scope.inventoryMovements)) {
+        const before = scope.inventoryMovements.length;
+        scope.inventoryMovements = scope.inventoryMovements.filter(m =>
+          !isPrepico(m && m.itemId, m && m.itemName) && !isPrepico('', m && m.notes)
+        );
+        if (scope.inventoryMovements.length !== before) changed = true;
+      }
+
+      // 3. Eliminar compras de Prepico 100 (preservando otros productos en facturas multi-producto)
+      if (Array.isArray(scope.purchases)) {
+        const nextPurchases = [];
+        scope.purchases.forEach(p => {
+          if (!p || typeof p !== 'object') return;
+          if (Array.isArray(p.items) && p.items.length > 0) {
+            const remainingItems = p.items.filter(it =>
+              !isPrepico(it && it.itemId, (it && (it.description || it.itemName || it.name)) || '')
+            );
+            if (remainingItems.length === p.items.length) {
+              nextPurchases.push(p);
+            } else {
+              changed = true;
+              if (remainingItems.length > 0) {
+                const newQty = remainingItems.reduce((s, it) => s + (parseFloat(it.quantity) || 0), 0);
+                const newTotal = Math.round(remainingItems.reduce((s, it) => s + (parseFloat(it.totalAmount) || parseFloat(it.total) || ((parseFloat(it.quantity) || 0) * (parseFloat(it.unitPrice) || 0))), 0));
+                const first = remainingItems[0];
+                const firstDesc = first.description || first.itemName || first.name || 'Insumo';
+                const newDesc = remainingItems.length === 1
+                  ? firstDesc
+                  : `${firstDesc} (+${remainingItems.length - 1} producto${remainingItems.length - 1 > 1 ? 's' : ''} más)`;
+                nextPurchases.push({
+                  ...p,
+                  items: remainingItems,
+                  category: first.category || p.category,
+                  description: newDesc,
+                  quantity: Math.round(newQty * 100) / 100,
+                  unit: first.unit || p.unit || 'kg',
+                  unitPrice: newQty > 0 ? Math.round(newTotal / newQty) : 0,
+                  totalAmount: newTotal
+                });
+              }
+              // Si remainingItems.length === 0, la compra entera era de Prepico 100 y se elimina
+            }
+          } else {
+            if (isPrepico(p.itemId, p.description || p.itemName || '')) {
+              changed = true;
+            } else {
+              nextPurchases.push(p);
+            }
+          }
+        });
+        scope.purchases = nextPurchases;
+      }
+    };
+
+    cleanScope(data);
+    if (data.companyStores && typeof data.companyStores === 'object') {
+      Object.values(data.companyStores).forEach(store => cleanScope(store));
+    }
+    return changed;
   }
 
   static reset() {
@@ -5262,6 +5140,7 @@ class PiscicolaStorage {
               const localMissingData = !localEmp || !Array.isArray(localEmp.batches) || localEmp.batches.length === 0;
               if (cloudPayload.lastSavedAt > localSavedAt || localMissingData) {
                 let remoteData = cloudPayload.dataJson ? JSON.parse(cloudPayload.dataJson) : cloudPayload.data;
+                const remoteHadPrepico = (remoteData && typeof remoteData === 'object') ? this.purgePrepico100(remoteData) : false;
                 const localActiveStore = (localData.companyStores && localData.companyStores['EMP-004']) ? localData.companyStores['EMP-004'] : localData;
                 const remoteActiveStore = (remoteData && remoteData.companyStores && remoteData.companyStores['EMP-004']) ? remoteData.companyStores['EMP-004'] : remoteData;
                 const localScore = this.countStoreEntities(localActiveStore);
@@ -5299,7 +5178,14 @@ class PiscicolaStorage {
                     if (typeof window.renderApp === 'function') window.renderApp();
                   }
                   this.updateCloudSyncBadge(true, 'Nube Sincronizada');
+                  if (remoteHadPrepico || this._purgedPrepicoLocally) {
+                    this._purgedPrepicoLocally = false;
+                    this.syncToFirebaseCloud(remoteData);
+                  }
                 }
+              } else if (this._purgedPrepicoLocally) {
+                this._purgedPrepicoLocally = false;
+                this.syncToFirebaseCloud(localData);
               }
             }
           }
@@ -5318,6 +5204,7 @@ class PiscicolaStorage {
                 if (cloudPayload.lastSavedAt > localSavedAt && !this._isLocalSaving) {
                   console.log('🔄 Actualización en tiempo real recibida desde otro dispositivo (Web/Android/iOS):', cloudPayload.lastSavedAt);
                   let remoteData = cloudPayload.dataJson ? JSON.parse(cloudPayload.dataJson) : cloudPayload.data;
+                  const remoteHadPrepico = (remoteData && typeof remoteData === 'object') ? this.purgePrepico100(remoteData) : false;
 
                   // BLINDAJE CAPA 2: Anti-Degradación Remota (Remote Downgrade Guard)
                   const localActiveStore = (localData.companyStores && localData.companyStores['EMP-004']) ? localData.companyStores['EMP-004'] : localData;
@@ -5359,6 +5246,9 @@ class PiscicolaStorage {
                         window.renderApp();
                       }
                       this.updateCloudSyncBadge(true, 'Sincronizado en Vivo');
+                    }
+                    if (remoteHadPrepico) {
+                      this.syncToFirebaseCloud(remoteData);
                     }
                   }
                 }
